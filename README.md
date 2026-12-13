@@ -1,3 +1,27 @@
+# Raju Rani Mantri – The Royal Game
+
+**Play now (offline game, Phase 2):** https://kothakula-sagar.github.io/raju-rani/royal/
+
+The older online test version (Firebase, Police/Chor rules) is still live at https://kothakula-sagar.github.io/raju-rani/ until Phase 3 replaces it.
+
+## Phase 2 — what is built and tested
+- Rules engine for 4–7 players (`packages/engine`): secure shuffle, one card each, suspects, scoring, timeouts, joint winners. 27 unit tests.
+- Play with Computer (1 human + bots), Local Multiplayer (pass-and-play with privacy hand-off), Practice Mode with hints.
+- Splash, welcome, profile, home, setup, card pick, private reveal, Royal Announcement, guess with timer, capture/escape result, round result with 5-second auto next round, winner with confetti, How to Play, Characters, Settings (English/Telugu, 5 themes, sound, vibration, reduced motion).
+- Installable PWA that works offline after the first visit.
+
+## Develop
+```
+cd apps/web
+npm install
+npm run dev        # local dev server
+npm test           # engine unit tests
+npm run build      # production build in apps/web/dist
+```
+To publish: copy `apps/web/dist` to `royal/` and push.
+
+---
+
 # Raju Rani Mantri Police: Online (Firebase)
 
 Friends sign in, join a room with a **6-letter code**, an **invite link**, **WhatsApp**, or an **email invite**, and play live together.

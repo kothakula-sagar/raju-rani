@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/raju-rani/royal/sw.js', { scope: '/raju-rani/royal/' })})}

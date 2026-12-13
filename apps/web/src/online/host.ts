@@ -6,7 +6,7 @@ import {
   holderOf, botGuess, rolesFor, type Deal, type RoundState, type Assignment,
 } from "@rrm/engine";
 import { describeGuess } from "../game/describe";
-import { db, type Room, type PrivateDeal, type RoundRec, PICK_MS, ANNOUNCE_MS, FLASH_MS, NEXT_MS } from "./fb";
+import { db, serverNow, type Room, type PrivateDeal, type RoundRec, PICK_MS, ANNOUNCE_MS, FLASH_MS, NEXT_MS } from "./fb";
 
 const roomRef = (code: string) => doc(db, "rooms", code);
 const dealRef = (code: string) => doc(db, "rooms", code, "private", "deal");
@@ -23,7 +23,7 @@ export async function startGame(room: Room) {
   rolesFor(n);
   const totals: Record<string, number> = {};
   room.playerUids.forEach((u) => (totals[u] = 0));
-  await updateDoc(roomRef(room.code), { status: "playing", totals, history: [], winners: [], startedAt: Date.now() });
+  await updateDoc(roomRef(room.code), { status: "playing", totals, history: [], winners: [], startedAt: serverNow() });
   await newRound(room.code, 1, n);
 }
 
@@ -32,7 +32,7 @@ export async function newRound(code: string, round: number, n: number) {
   const priv: PrivateDeal = { round, cards: d.cards, initial: null, accused: [] };
   await setDoc(dealRef(code), priv);
   await updateDoc(roomRef(code), {
-    round, phase: "pick", picks: {}, deadline: Date.now() + PICK_MS, revealed: {}, finder: null, target: null,
+    round, phase: "pick", picks: {}, deadline: serverNow() + PICK_MS, revealed: {}, finder: null, target: null,
     guessNo: 0, guessReq: null, events: [],
   });
 }
@@ -40,7 +40,7 @@ export async function newRound(code: string, round: number, n: number) {
 /** Called by the host on every room change and every half second. */
 export async function hostTick(room: Room): Promise<void> {
   if (room.status !== "playing") return;
-  const now = Date.now();
+  const now = serverNow();
   const n = room.players.length;
   const code = room.code;
 

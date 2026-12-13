@@ -4,7 +4,7 @@ import {
   serverTimestamp, increment,
 } from "firebase/firestore";
 import { pickCard, rolesFor, pointsPerRound, type RoleId } from "@rrm/engine";
-import { db, signInGoogle, signOut, useUser, isEmulator, type Room, type RoomPlayer, HEARTBEAT_MS, ONLINE_WINDOW_MS } from "./fb";
+import { db, signInGoogle, signOut, useUser, isEmulator, type Room, type RoomPlayer, HEARTBEAT_MS, ONLINE_WINDOW_MS, serverNow, setServerOffset } from "./fb";
 import { hostTick, startGame, advance, backToLobby, claimHost } from "./host";
 import { TopBar, Seg, useT, TimerRing } from "../ui";
 import { Seats, PickGrid, MyCard, Announcement, ChainHeader, GuessPanel, EventFlash, RoundEnd, PAvatar, type TPlayer } from "../game/Table";
@@ -181,27 +181,28 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
   const [room, setRoom] = useState<Room | null>(null);
   const [missing, setMissing] = useState(false);
   const [myHand, setMyHand] = useState<{ round: number; role: RoleId } | null>(null);
-  const [presence, setPresence] = useState<Record<string, number>>({});
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow());
+  const lastBeat = useRef(0);
   const [sel, setSel] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [confirmLeave, setConfirmLeave] = useState(false);
 
   // live data
-  useEffect(() => onSnapshot(roomRef(code), (s) => {
+  useEffect(() => onSnapshot(roomRef(code), { includeMetadataChanges: true }, (s) => {
     if (!s.exists()) { setMissing(true); return; }
-    setRoom(s.data() as Room);
-  }, () => setMissing(true)), [code]);
+    const r = s.data({ serverTimestamps: "estimate" }) as Room;
+    // learn the server clock from our own confirmed heartbeat
+    const mine = r.seen?.[uid];
+    if (!s.metadata.hasPendingWrites && mine && lastBeat.current) {
+      setServerOffset(mine.toMillis() - lastBeat.current);
+      lastBeat.current = 0;
+    }
+    setRoom(r);
+  }, () => setMissing(true)), [code, uid]);
   useEffect(() => onSnapshot(doc(db, "rooms", code, "hands", uid), (s) => setMyHand(s.exists() ? (s.data() as { round: number; role: RoleId }) : null), () => {}), [code, uid]);
-  useEffect(() => onSnapshot(collection(db, "rooms", code, "presence"), (s) => {
-    const p: Record<string, number> = {};
-    s.forEach((x) => { p[x.id] = (x.data() as { at: number }).at; });
-    setPresence(p);
-  }, () => {}), [code]);
-
   // heartbeat
   useEffect(() => {
-    const beat = () => setDoc(doc(db, "rooms", code, "presence", uid), { at: Date.now() }).catch(() => {});
+    const beat = () => { lastBeat.current = Date.now(); updateDoc(roomRef(code), { [`seen.${uid}`]: serverTimestamp() }).catch(() => {}); };
     beat();
     const t = window.setInterval(beat, HEARTBEAT_MS);
     const vis = () => { if (document.visibilityState === "visible") beat(); };
@@ -210,9 +211,12 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
   }, [code, uid]);
 
   // clock
-  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = window.setInterval(() => setNow(serverNow()), 250); return () => clearInterval(t); }, []);
 
-  const online = useMemo(() => (room ? room.playerUids.filter((u) => now - (presence[u] ?? 0) < ONLINE_WINDOW_MS) : []), [room, presence, now]);
+  const seenAt = (u: string) => room?.seen?.[u]?.toMillis?.() ?? 0;
+  const online = useMemo(() => (room ? room.playerUids.filter((u) => u === uid || now - seenAt(u) < ONLINE_WINDOW_MS) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [room, now, uid]);
   const isHost = room?.hostUid === uid;
 
   // host duties (single-flight)
@@ -235,9 +239,10 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
   const lastClaim = useRef(0);
   useEffect(() => {
     if (!room || isHost || !online.includes(uid) || now - lastClaim.current < 5000) return;
-    const hostSeen = presence[room.hostUid] ?? 0;
-    if (now - hostSeen > ONLINE_WINDOW_MS && Object.keys(presence).length > 0) { lastClaim.current = now; void claimHost(code, uid, online).catch(() => {}); }
-  }, [room, isHost, online, presence, now, code, uid]);
+    const hostSeen = seenAt(room.hostUid);
+    if (hostSeen > 0 && now - hostSeen > ONLINE_WINDOW_MS) { lastClaim.current = now; void claimHost(code, uid, online).catch(() => {}); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room, isHost, online, now, code, uid]);
 
   // sounds on phase changes
   const lastPhase = useRef("");
@@ -273,7 +278,6 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
         if (!ps.length) { tx.delete(roomRef(code)); return; }
         tx.update(roomRef(code), { players: ps, playerUids: ps.map((p) => p.uid), hostUid: r.hostUid === uid ? ps[0].uid : r.hostUid });
       }).catch(() => {});
-      await deleteDoc(doc(db, "rooms", code, "presence", uid)).catch(() => {});
     }
     onLeave();
   }

@@ -92,6 +92,7 @@ export interface Room {
   history: RoundRec[];
   winners?: string[];
   startedAt?: number;
+  seen?: Record<string, { toMillis: () => number } | null>;
 }
 
 export interface PrivateDeal {
@@ -100,6 +101,13 @@ export interface PrivateDeal {
   initial: Record<string, RoleId> | null;
   accused: string[];
 }
+
+/* ---------- server clock ----------
+   Phones' clocks can be minutes apart, so all timers and the "online" check use
+   an estimate of Google's server time: serverNow() = Date.now() + offset. */
+let serverOffset = 0;
+export const setServerOffset = (ms: number) => { serverOffset = ms; };
+export const serverNow = () => Date.now() + serverOffset;
 
 export const PICK_MS = 15000;
 export const ANNOUNCE_MS = 5500;     // 2.5 s to see your card, then the 3-second royal announcement

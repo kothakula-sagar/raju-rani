@@ -38,7 +38,7 @@ vi.mock("firebase/firestore", () => {
   };
 });
 vi.mock("../src/online/fb", () => ({
-  db: {}, PICK_MS: 15000, ANNOUNCE_MS: 5500, FLASH_MS: 2600, NEXT_MS: 5000,
+  db: {}, serverNow: () => Date.now(), PICK_MS: 15000, ANNOUNCE_MS: 5500, FLASH_MS: 2600, NEXT_MS: 5000,
 }));
 
 import { hostTick, startGame } from "../src/online/host";

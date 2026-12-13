@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { MatchState } from "@rrm/engine";
 import { Background } from "./ui";
 import { useStore, AVATAR_COLORS } from "./store";
@@ -6,6 +6,8 @@ import { Splash, Welcome, ProfileSetup, Home, type HomeAction } from "./screens/
 import { Setup } from "./screens/Setup";
 import { Game, type GameConfig } from "./screens/Game";
 import { Winner } from "./screens/Winner";
+import { store } from "./store";
+const OnlineApp = lazy(() => import("./online/OnlineApp"));
 import { HowToPlay, Characters } from "./screens/Learn";
 import { Settings } from "./screens/Settings";
 
@@ -13,13 +15,16 @@ type Screen =
   | { k: "splash" } | { k: "welcome" } | { k: "profile"; back?: boolean } | { k: "home" }
   | { k: "setup"; mode: "computer" | "local" } | { k: "game"; config: GameConfig; key: number }
   | { k: "winner"; match: MatchState; config: GameConfig }
-  | { k: "howto" } | { k: "characters" } | { k: "settings" };
+  | { k: "howto" } | { k: "characters" } | { k: "settings" } | { k: "online"; code?: string | null };
 
 const PRACTICE_BOTS = ["Suresh", "Anu", "Kiran"];
 
 export default function App() {
   const { settings, profile } = useStore();
-  const [screen, setScreen] = useState<Screen>({ k: "splash" });
+  const [screen, setScreen] = useState<Screen>(() => {
+    const code = new URLSearchParams(location.search).get("room");
+    return code ? { k: "online", code: code.toUpperCase() } : { k: "splash" };
+  });
 
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme;
@@ -46,6 +51,7 @@ export default function App() {
   function onHome(a: HomeAction) {
     if (a === "computer" || a === "local") setScreen({ k: "setup", mode: a });
     else if (a === "practice") practice();
+    else if (a === "online") setScreen({ k: "online" });
     else setScreen({ k: a });
   }
 
@@ -58,7 +64,18 @@ export default function App() {
     case "home": view = <Home go={onHome} />; break;
     case "setup": view = <Setup mode={screen.mode} onStart={startGame} onBack={home} />; break;
     case "game": view = <Game key={screen.key} config={screen.config} onExit={home} onFinish={(match) => setScreen({ k: "winner", match, config: screen.config })} />; break;
-    case "winner": view = <Winner match={screen.match} config={screen.config} onAgain={() => startGame(screen.config)} onHome={home} />; break;
+    case "winner": {
+      const cfg = screen.config, m = screen.match;
+      const meId = cfg.mode === "local" ? null : cfg.players.find((p) => !p.bot)!.id;
+      view = <Winner summary={{ players: cfg.players, meId, totals: m.totals, history: m.history }} onAgain={() => startGame(cfg)} onHome={home}
+        onRecord={cfg.mode === "computer" ? (score, won) => store.addGame(score, won) : undefined} />;
+      break;
+    }
+    case "online": {
+      const leave = () => { history.replaceState(null, "", location.pathname + (location.search.includes("emu") ? "?emu=1" : "")); setScreen(profile ? { k: "home" } : { k: "welcome" }); };
+      view = <Suspense fallback={<div className="screen center"><p className="on-bg-muted">…</p></div>}><OnlineApp onExit={leave} initialCode={screen.code} /></Suspense>;
+      break;
+    }
     case "howto": view = <HowToPlay onBack={home} onPractice={practice} />; break;
     case "characters": view = <Characters onBack={home} />; break;
     case "settings": view = <Settings onBack={home} onEditProfile={() => setScreen({ k: "profile", back: true })} />; break;

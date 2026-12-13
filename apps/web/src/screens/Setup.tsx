@@ -44,12 +44,15 @@ export function Setup({ mode, onStart, onBack }: { mode: "computer" | "local"; o
       <div className="frame">
         <span className="field-label">{d.players}</span>
         <Seg label={d.players} value={count} onChange={setCount} options={[4, 5, 6, 7].map((v) => ({ v, label: String(v) }))} />
-        <span className="field-label">{d.inPlay} · {pointsPerRound(count).toLocaleString("en-IN")}/{d.pts.toLowerCase()}</span>
+        <span className="field-label">{d.inPlay} · {f(d.perRound, { n: pointsPerRound(count).toLocaleString("en-IN") })}</span>
         <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4 }}>
-          {rolesFor(count).map((r) => (
-            <div key={r} style={{ flex: "0 0 58px", textAlign: "center", fontSize: 11, fontWeight: 600 }}>
-              <div style={{ borderRadius: 8, overflow: "hidden", border: "2px solid var(--gold)" }}><CharacterArt role={r} size={54} /></div>
-              {d.roles[r].name}
+          {rolesFor(count).map((r, i, arr) => (
+            <div key={r} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <div style={{ flex: "0 0 54px", textAlign: "center", fontSize: 10.5, fontWeight: 600 }}>
+                <div style={{ borderRadius: 8, overflow: "hidden", border: "2px solid var(--gold)" }}><CharacterArt role={r} size={50} /></div>
+                {d.roles[r].name}
+              </div>
+              {i < arr.length - 1 && <span aria-hidden="true" style={{ color: "var(--maroon)", fontWeight: 700 }}>→</span>}
             </div>
           ))}
         </div>

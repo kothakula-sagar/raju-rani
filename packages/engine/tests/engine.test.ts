@@ -1,57 +1,63 @@
 import { describe, it, expect } from "vitest";
 import {
-  rolesFor, pointsPerRound, newDeal, pickCard, autoAssign, assignmentOf, suspects, scoreRound,
-  newMatch, applyRound, standings, winners, isFinished, shuffle, secureRng, botGuess, availableCards,
-  type Assignment, type Rng,
+  rolesFor, pointsPerRound, newDeal, pickCard, autoAssign, assignmentOf, availableCards, shuffle, secureRng,
+  startRound, makeGuess, finderOf, targetOf, eligible, roundPoints, replayRound, botGuess,
+  newMatch, applyRound, isFinished, standings, winners, ROLE_POINTS,
+  type Assignment, type RoundState,
 } from "../src/index";
 
 const players = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
-const fullDeal = (n: number, rng?: Rng) => autoAssign(newDeal(n, rng), players(n), rng);
+const deal = (n: number) => assignmentOf(autoAssign(newDeal(n), players(n)));
 
-describe("player configurations", () => {
-  const expected: Record<number, string[]> = {
-    4: ["raju", "rani", "mantri", "donga"],
-    5: ["raju", "rani", "mantri", "donga", "senapathi"],
-    6: ["raju", "rani", "mantri", "donga", "senapathi", "sainikudu"],
-    7: ["raju", "rani", "mantri", "donga", "senapathi", "sainikudu", "vidushakudu"],
-  };
-  for (const n of [4, 5, 6, 7]) {
-    it(`${n} players get the right characters, each once`, () => {
-      expect(rolesFor(n).sort()).toEqual([...expected[n]].sort());
-      expect(new Set(rolesFor(n)).size).toBe(n);
-    });
+/** Play a round with random guesses; returns the final state and the accused list. */
+function playRandom(a: Assignment): { s: RoundState; accused: string[] } {
+  let s = startRound(a);
+  const accused: string[] = [];
+  let guard = 0;
+  while (!s.done) {
+    const g = botGuess(s);
+    accused.push(g);
+    s = makeGuess(s, g);
+    if (++guard > 5000) throw new Error("did not end");
   }
+  return { s, accused };
+}
+
+describe("setup", () => {
+  it("chains match the agreed order", () => {
+    expect(rolesFor(4)).toEqual(["raju", "rani", "mantri", "donga"]);
+    expect(rolesFor(5)).toEqual(["raju", "rani", "mantri", "police", "donga"]);
+    expect(rolesFor(6)).toEqual(["raju", "rani", "mantri", "senapathi", "police", "donga"]);
+    expect(rolesFor(7)).toEqual(["raju", "rani", "mantri", "senapathi", "vidushakudu", "police", "donga"]);
+  });
   it("rejects 3 and 8 players", () => {
     expect(() => rolesFor(3)).toThrow();
     expect(() => rolesFor(8)).toThrow();
   });
-  it("points per round match the spec", () => {
-    expect([4, 5, 6, 7].map(pointsPerRound)).toEqual([1600, 2000, 2300, 2500]);
+  it("points per round", () => {
+    expect(ROLE_POINTS).toEqual({ raju: 1000, rani: 900, mantri: 800, senapathi: 700, vidushakudu: 600, police: 500, donga: 0 });
+    expect([4, 5, 6, 7].map(pointsPerRound)).toEqual([2700, 3200, 3900, 4500]);
   });
 });
 
 describe("dealing", () => {
   for (const n of [4, 5, 6, 7]) {
-    it(`${n} players: every player gets exactly one card, no duplicates (2,000 deals)`, () => {
+    it(`${n} players: one card each, no duplicates (2,000 deals)`, () => {
       for (let k = 0; k < 2000; k++) {
-        const a = assignmentOf(fullDeal(n));
+        const a = deal(n);
         expect(Object.keys(a).length).toBe(n);
         expect(Object.values(a).sort()).toEqual([...rolesFor(n)].sort());
       }
     });
   }
-  it("a taken card cannot be picked again, and a player cannot take two", () => {
-    let d = newDeal(4);
-    d = pickCard(d, 0, "p1");
+  it("a taken card cannot be picked again; a player cannot take two", () => {
+    let d = pickCard(newDeal(4), 0, "p1");
     expect(() => pickCard(d, 0, "p2")).toThrow("taken");
     expect(() => pickCard(d, 1, "p1")).toThrow("already has");
     expect(availableCards(d)).toEqual([1, 2, 3]);
-  });
-  it("auto-assign fills only players without a card", () => {
-    let d = pickCard(newDeal(5), 3, "p2");
-    d = autoAssign(d, players(5));
-    expect(d.picks[3]).toBe("p2");
-    expect(Object.keys(d.picks).length).toBe(5);
+    d = autoAssign(d, players(4));
+    expect(d.picks[0]).toBe("p1");
+    expect(Object.keys(d.picks).length).toBe(4);
   });
   it("shuffle is roughly uniform", () => {
     const counts = [0, 0, 0, 0];
@@ -60,38 +66,68 @@ describe("dealing", () => {
   });
 });
 
-describe("guessing and scoring", () => {
-  const a7: Assignment = { p1: "raju", p2: "rani", p3: "senapathi", p4: "sainikudu", p5: "vidushakudu", p6: "mantri", p7: "donga" };
-  it("suspects exclude the Raju and the Mantri", () => {
-    for (const n of [4, 5, 6, 7]) expect(suspects(assignmentOf(fullDeal(n))).length).toBe(n - 2);
-    expect(suspects(a7).sort()).toEqual(["p2", "p3", "p4", "p5", "p7"]);
+describe("the chain", () => {
+  const a5: Assignment = { p1: "raju", p2: "rani", p3: "mantri", p4: "police", p5: "donga" };
+
+  it("starts with the Raju revealed, searching for the Rani", () => {
+    const s = startRound(a5);
+    expect(s.revealed).toEqual({ p1: "raju" });
+    expect(finderOf(s)).toBe("p1");
+    expect(targetOf(s)).toBe("rani");
+    expect(eligible(s).sort()).toEqual(["p2", "p3", "p4", "p5"]);
   });
-  it("correct guess: Mantri 100, Donga 0", () => {
-    const s = scoreRound(a7, "p7");
-    expect(s.correct).toBe(true);
-    expect(s.points).toEqual({ p1: 1000, p2: 500, p3: 400, p4: 300, p5: 200, p6: 100, p7: 0 });
+
+  it("a right guess reveals the card and the found player searches next", () => {
+    const s = makeGuess(startRound(a5), "p2");
+    expect(s.revealed.p2).toBe("rani");
+    expect(finderOf(s)).toBe("p2");
+    expect(targetOf(s)).toBe("mantri");
   });
-  it("wrong guess: Mantri 0, Donga 100", () => {
-    const s = scoreRound(a7, "p2");
-    expect(s.correct).toBe(false);
-    expect(s.points.p6).toBe(0);
-    expect(s.points.p7).toBe(100);
-    expect(s.points.p2).toBe(500);
+
+  it("a wrong guess swaps cards: the accused takes the guesser's card and searches", () => {
+    const s = makeGuess(startRound(a5), "p4"); // Raju accuses the Police
+    expect(s.hands.p1).toBe("police");
+    expect(s.hands.p4).toBe("raju");
+    expect(s.revealed).toEqual({ p4: "raju" });
+    expect(finderOf(s)).toBe("p4");
+    expect(targetOf(s)).toBe("rani");
+    expect(eligible(s)).toContain("p1");
   });
-  it("timeout counts as a wrong guess", () => {
-    const s = scoreRound(a7, null);
-    expect(s.correct).toBe(false);
-    expect(s.points.p7).toBe(100);
-    expect(s.points.p6).toBe(0);
+
+  it("the last hidden card is revealed automatically and the round ends", () => {
+    let s = startRound(a5);
+    s = makeGuess(s, "p2"); s = makeGuess(s, "p3");
+    s = makeGuess(s, "p4"); // Mantri finds Police → only the Donga is left
+    expect(s.done).toBe(true);
+    expect(s.autoRevealed).toEqual(["p5"]);
+    expect(roundPoints(s)).toEqual({ p1: 1000, p2: 900, p3: 800, p4: 500, p5: 0 });
   });
-  it("the Mantri cannot accuse himself or the Raju", () => {
-    expect(() => scoreRound(a7, "p6")).toThrow();
-    expect(() => scoreRound(a7, "p1")).toThrow();
+
+  it("4 players: once the Mantri is found the Donga is automatic", () => {
+    let s = startRound({ a: "raju", b: "rani", c: "mantri", d: "donga" });
+    s = makeGuess(s, "b"); s = makeGuess(s, "c");
+    expect(s.done).toBe(true);
   });
-  it("bots only guess eligible suspects", () => {
-    const s = suspects(a7);
-    for (let k = 0; k < 500; k++) expect(s).toContain(botGuess(s));
+
+  it("cannot accuse yourself, a revealed player, or guess after the end", () => {
+    const s = startRound(a5);
+    expect(() => makeGuess(s, "p1")).toThrow();
+    const s2 = makeGuess(s, "p2");
+    expect(() => makeGuess(s2, "p2")).toThrow();
+    const done = replayRound(a5, ["p2", "p3", "p4"]);
+    expect(() => makeGuess(done, "p5")).toThrow();
   });
+
+  for (const n of [4, 5, 6, 7]) {
+    it(`${n} players: 2,000 random rounds always end with every card dealt once and the right point total`, () => {
+      for (let k = 0; k < 2000; k++) {
+        const { s } = playRandom(deal(n));
+        expect(Object.values(s.hands).sort()).toEqual([...rolesFor(n)].sort());
+        expect(Object.keys(s.revealed).length).toBe(n);
+        expect(Object.values(roundPoints(s)).reduce((x, y) => x + y, 0)).toBe(pointsPerRound(n));
+      }
+    });
+  }
 });
 
 describe("a match", () => {
@@ -99,33 +135,30 @@ describe("a match", () => {
     it(`${n} players, 10 rounds: totals add up exactly`, () => {
       let m = newMatch(players(n), 10);
       for (let r = 1; r <= 10; r++) {
-        const a = assignmentOf(fullDeal(n));
-        const g = r % 3 === 0 ? null : botGuess(suspects(a));
-        m = applyRound(m, r, a, g);
+        const a = deal(n);
+        m = applyRound(m, r, a, playRandom(a).accused);
       }
       expect(isFinished(m)).toBe(true);
-      const sum = Object.values(m.totals).reduce((x, y) => x + y, 0);
-      expect(sum).toBe(pointsPerRound(n) * 10);
-      expect(m.history.length).toBe(10);
+      expect(Object.values(m.totals).reduce((x, y) => x + y, 0)).toBe(pointsPerRound(n) * 10);
+      for (const h of m.history) expect(h.final[h.king]).toBe("raju");
     });
   }
-  it("a round cannot be scored twice", () => {
-    let m = newMatch(players(4), 5);
-    const a = assignmentOf(fullDeal(4));
-    m = applyRound(m, 1, a, null);
-    expect(() => applyRound(m, 1, a, null)).toThrow();
-  });
-  it("no rounds after the last", () => {
+  it("a round cannot be scored twice, and no round after the last", () => {
     let m = newMatch(players(4), 1);
-    m = applyRound(m, 1, assignmentOf(fullDeal(4)), null);
-    expect(() => applyRound(m, 2, assignmentOf(fullDeal(4)), null)).toThrow("finished");
+    const a = deal(4);
+    const acc = playRandom(a).accused;
+    m = applyRound(m, 1, a, acc);
+    expect(() => applyRound(m, 1, a, acc)).toThrow();
   });
-  it("rejects a deal with a duplicate character", () => {
-    const m = newMatch(players(4), 3);
-    expect(() => applyRound(m, 1, { p1: "raju", p2: "raju", p3: "mantri", p4: "donga" }, null)).toThrow();
+  it("rejects an unfinished or invalid round", () => {
+    const m = newMatch(["a", "b", "c", "d"], 2);
+    const a: Assignment = { a: "raju", b: "rani", c: "mantri", d: "donga" };
+    expect(() => applyRound(m, 1, a, ["b"])).toThrow("not finished");
+    expect(() => applyRound(m, 1, a, ["a"])).toThrow();
+    expect(() => applyRound(m, 1, { a: "raju", b: "raju", c: "mantri", d: "donga" }, [])).toThrow();
   });
   it("equal top totals are joint winners and share rank 1", () => {
-    const m = { ...newMatch(players(4), 1), totals: { p1: 1500, p2: 1500, p3: 900, p4: 100 } };
+    const m = { ...newMatch(players(4), 1), totals: { p1: 1900, p2: 1900, p3: 900, p4: 0 } };
     expect(winners(m).sort()).toEqual(["p1", "p2"]);
     expect(standings(m).map((s) => s.rank)).toEqual([1, 1, 3, 4]);
   });

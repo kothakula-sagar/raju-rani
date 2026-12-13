@@ -1,40 +1,48 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { standings, winners, type MatchState } from "@rrm/engine";
-import { Avatar, Confetti, useT } from "../ui";
+import { standingsOf, winnersOf } from "@rrm/engine";
+import { Confetti, useT } from "../ui";
+import { PAvatar, useNames, type TPlayer } from "../game/Table";
 import { sfx } from "../sound";
-import { store } from "../store";
-import type { GameConfig } from "./Game";
 
-export function Winner({ match, config, onAgain, onHome }: { match: MatchState; config: GameConfig; onAgain: () => void; onHome: () => void }) {
+export interface MatchSummary {
+  players: TPlayer[];
+  meId: string | null;
+  totals: Record<string, number>;
+  history: { king: string; guesses: { correct: boolean }[] }[];
+}
+
+export function Winner({ summary, onAgain, onHome, onRecord, againLabel }: {
+  summary: MatchSummary; onAgain?: () => void; onHome: () => void;
+  onRecord?: (myScore: number, won: boolean) => void; againLabel?: string;
+}) {
   const { d, f } = useT();
   const [toast, setToast] = useState("");
   const recorded = useRef(false);
-  const byId = Object.fromEntries(config.players.map((p) => [p.id, p]));
-  const human = config.mode === "local" ? null : config.players.find((p) => !p.bot) ?? null;
-  const label = (id: string) => (human && id === human.id ? d.you : byId[id].name);
-  const st = standings(match);
-  const win = winners(match);
-  const iWon = !!human && win.includes(human.id);
-  const correct = match.history.filter((r) => r.correct).length;
-  const escapes = match.history.length - correct;
+  const { players, meId, totals, history } = summary;
+  const ids = players.map((p) => p.id);
+  const { by, label } = useNames(players, meId);
+  const st = standingsOf(ids, totals);
+  const win = winnersOf(ids, totals);
+  const iWon = !!meId && win.includes(meId);
+  const right = history.reduce((s, h) => s + h.guesses.filter((g) => g.correct).length, 0);
+  const wrong = history.reduce((s, h) => s + h.guesses.filter((g) => !g.correct).length, 0);
+  const kings: Record<string, number> = {};
+  history.forEach((h) => { kings[h.king] = (kings[h.king] ?? 0) + 1; });
 
   useEffect(() => {
     sfx.victory();
-    if (!recorded.current && config.mode === "computer" && human) {
-      recorded.current = true;
-      store.addGame(match.totals[human.id], iWon);
-    }
+    if (!recorded.current && onRecord && meId) { recorded.current = true; onRecord(totals[meId] ?? 0, iWon); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function share() {
     sfx.tap();
-    const text = f(d.shareText, { score: human ? match.totals[human.id].toLocaleString("en-IN") : match.totals[win[0]].toLocaleString("en-IN"), winner: win.map((w) => byId[w].name).join(", ") });
+    const text = f(d.shareText, { score: (totals[meId ?? win[0]] ?? 0).toLocaleString("en-IN"), winner: win.map((w) => by[w].name).join(", ") });
     try {
-      if (navigator.share) await navigator.share({ text, url: location.href });
+      if (navigator.share) await navigator.share({ text, url: location.origin + location.pathname });
       else { await navigator.clipboard.writeText(text); setToast(d.shared); setTimeout(() => setToast(""), 2000); }
-    } catch { /* user cancelled */ }
+    } catch { /* cancelled */ }
   }
 
   const medals = ["🥇", "🥈", "🥉"];
@@ -50,7 +58,7 @@ export function Winner({ match, config, onAgain, onHome }: { match: MatchState; 
           <path d="M60 18 l4 9 l10 1 l-7.5 6.5 l2.5 10 l-9 -5.5 l-9 5.5 l2.5 -10 l-7.5 -6.5 l10 -1z" fill="#fff6cf" />
         </svg>
         <div style={{ display: "flex", justifyContent: "center", gap: 12, marginTop: 6 }}>
-          {win.map((w) => <Avatar key={w} name={byId[w].name} color={byId[w].color} size="lg" />)}
+          {win.map((w) => <PAvatar key={w} p={by[w]} size="lg" />)}
         </div>
         <h1 className="logo md" style={{ marginTop: 10 }}>{win.map(label).join(" & ")}</h1>
         <div className="sub-ribbon">{win.length > 1 ? d.jointWinners : d.winner}</div>
@@ -59,12 +67,13 @@ export function Winner({ match, config, onAgain, onHome }: { match: MatchState; 
 
       <div className="frame">
         <table className="score">
-          <thead><tr><th>{d.rank}</th><th style={{ textAlign: "left" }}>{d.players}</th><th>{d.total}</th></tr></thead>
+          <thead><tr><th>{d.rank}</th><th style={{ textAlign: "left" }}>{d.players}</th><th>👑</th><th>{d.total}</th></tr></thead>
           <tbody>
             {st.map((s) => (
-              <tr key={s.player} className={human && s.player === human.id ? "me" : ""}>
+              <tr key={s.player} className={meId === s.player ? "me" : ""}>
                 <td>{medals[s.rank - 1] ?? s.rank}</td>
-                <td><div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}><Avatar name={byId[s.player].name} color={byId[s.player].color} size="sm" />{label(s.player)}</div></td>
+                <td><div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}><PAvatar p={by[s.player]} />{label(s.player)}</div></td>
+                <td>{kings[s.player] ?? 0}</td>
                 <td><b>{s.total.toLocaleString("en-IN")}</b></td>
               </tr>
             ))}
@@ -72,12 +81,12 @@ export function Winner({ match, config, onAgain, onHome }: { match: MatchState; 
         </table>
         <h3 style={{ marginTop: 14 }}>{d.stats}</h3>
         <div className="stats">
-          <div><b>{match.history.length}</b><span className="muted">{d.rounds}</span></div>
-          <div><b>{correct}</b><span className="muted">{d.correctGuesses}</span></div>
-          <div><b>{escapes}</b><span className="muted">{d.escapes}</span></div>
+          <div><b>{history.length}</b><span className="muted">{d.rounds}</span></div>
+          <div><b>{right}</b><span className="muted">{d.rightGuesses}</span></div>
+          <div><b>{wrong}</b><span className="muted">{d.wrongGuesses}</span></div>
         </div>
       </div>
-      <button className="btn green" onClick={() => { sfx.tap(); onAgain(); }}>{d.playAgain}</button>
+      {onAgain && <button className="btn green" onClick={() => { sfx.tap(); onAgain(); }}>{againLabel ?? d.playAgain}</button>}
       <div className="row">
         <button className="btn ghost grow" onClick={share}>{d.share}</button>
         <button className="btn ghost grow" onClick={() => { sfx.tap(); onHome(); }}>{d.home}</button>

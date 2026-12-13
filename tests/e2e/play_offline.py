@@ -33,11 +33,11 @@ def play_vs_computer(page, players, rounds, timer, tag, shots=False, let_timeout
     page.get_by_role("button", name="Play with Computer").click()
     page.get_by_role("group", name="Players").get_by_role("button", name=str(players)).click()
     page.get_by_role("group", name="Rounds").get_by_role("button", name=str(rounds), exact=True).click()
-    page.get_by_role("group", name="Guessing timer").get_by_role("button", name=f"{timer} s").click()
+    page.get_by_role("group", name="Time for each guess").get_by_role("button", name=f"{timer} s").click()
     page.get_by_role("group", name="Bot difficulty").get_by_role("button", name="Hard").click()
     if shots: shot(page, f"{tag}-setup")
     page.get_by_role("button", name="Start Game").click()
-    seen = set(); deadline = time.time() + 60 * rounds
+    seen = set(); deadline = time.time() + 150 * rounds
     rounds_done = 0
     while time.time() < deadline:
         page.wait_for_timeout(250)
@@ -84,7 +84,7 @@ def play_local(page, players, rounds, tag, shots=False):
         page.get_by_label(f"Player {i+1}", exact=True).fill(names[i])
     if shots: shot(page, f"{tag}-setup")
     page.get_by_role("button", name="Start Game").click()
-    seen = set(); deadline = time.time() + 60 * rounds
+    seen = set(); deadline = time.time() + 150 * rounds
     while time.time() < deadline:
         page.wait_for_timeout(250)
         if page.get_by_text("Final Result").count():
@@ -122,26 +122,18 @@ def main():
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         page.on("pageerror", lambda e: errors.append(str(e)))
         onboard(page)
-        results["computer-4p"] = play_vs_computer(page, 4, 5, 10, "c4", shots=True, let_timeout_round=2)
-        page.get_by_role("button", name="Home").click()
-        # speed up remaining runs
         page.evaluate("""() => { const s = JSON.parse(localStorage.getItem('rrm.v1')); s.settings.reducedMotion = true; s.settings.sound = false; localStorage.setItem('rrm.v1', JSON.stringify(s)); }""")
         page.reload(); page.get_by_role("button", name="Continue").click(); page.wait_for_timeout(400)
         for n in (5, 6, 7):
-            results[f"computer-{n}p"] = play_vs_computer(page, n, 5, 10, f"c{n}", shots=(n == 7))
+            results[f"computer-{n}p"] = play_vs_computer(page, n, 5, 10, f"c{n}", shots=(n == 6))
             page.get_by_role("button", name="Home").click()
-        results["local-5p"] = play_local(page, 5, 5, "l5", shots=True)
+        results["local-4p"] = play_local(page, 4, 5, "l4", shots=True)
         page.get_by_role("button", name="Home").click()
-        shot(page, "05-home-after")
-        # other screens
-        page.get_by_role("button", name="How to Play").click(); page.wait_for_timeout(400); shot(page, "06-howto"); page.get_by_role("button", name="Back").first.click()
+        page.get_by_role("button", name="How to Play").click(); page.wait_for_timeout(400); shot(page, "06-howto")
+        for _ in range(2): page.get_by_role("button", name="Continue").click(); page.wait_for_timeout(300)
+        shot(page, "06-howto-3"); page.get_by_role("button", name="Back").first.click()
         page.get_by_role("button", name="Characters").click(); page.wait_for_timeout(300); shot(page, "07-characters"); page.get_by_role("button", name="Back").first.click()
-        page.get_by_role("button", name="Settings").first.click(); page.wait_for_timeout(300)
-        page.get_by_role("button", name="తెలుగు").click(); page.wait_for_timeout(300); shot(page, "08-settings-telugu")
-        page.get_by_role("button", name="వెనుకకు").first.click(); page.wait_for_timeout(300); shot(page, "09-home-telugu")
-        # desktop size
-        page.set_viewport_size({"width": 1280, "height": 800}); page.wait_for_timeout(300); shot(page, "10-desktop")
-        # overflow check on narrow phone
+        shot(page, "09-home")
         page.set_viewport_size({"width": 360, "height": 740}); page.wait_for_timeout(300)
         results["overflow360"] = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
         b.close()

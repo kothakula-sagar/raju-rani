@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ROLE_ORDER, ROLES, type RoleId } from "@rrm/engine";
+import { ROLE_ORDER, type RoleId } from "@rrm/engine";
 import { CharacterArt } from "../characters";
 import { TopBar, useT, rolePointsText, BigCard } from "../ui";
 import { TELUGU_NAMES } from "../i18n";
 import { sfx } from "../sound";
 
-const STEP_ART: RoleId[] = ["donga", "raju", "mantri", "mantri", "rani", "raju"];
+const STEP_ART: RoleId[] = ["donga", "raju", "rani", "police", "mantri", "raju"];
 
 export function HowToPlay({ onBack, onPractice }: { onBack: () => void; onPractice: () => void }) {
   const { d } = useT();
@@ -46,7 +46,7 @@ export function Characters({ onBack }: { onBack: () => void }) {
           <div style={{ flex: "0 0 80px", borderRadius: 10, overflow: "hidden", border: "2px solid var(--gold)" }}><CharacterArt role={r} size={80} /></div>
           <div>
             <div style={{ fontFamily: "var(--font-head)", fontWeight: 700, color: "var(--maroon)", fontSize: 18 }}>{d.roles[r].name} <span style={{ fontFamily: "Noto Sans Telugu", fontSize: 15 }}>· {TELUGU_NAMES[r]}</span></div>
-            <div className="muted" style={{ fontWeight: 600 }}>{d.roles[r].title} · {ROLES[r].publicReveal ? "👁" : "🔒"} {rolePointsText(r, d)}</div>
+            <div className="muted" style={{ fontWeight: 600 }}>{d.roles[r].title} · {rolePointsText(r, d)}</div>
             <p style={{ margin: "4px 0 0", fontSize: 14 }}>{d.roles[r].line}</p>
           </div>
         </div>

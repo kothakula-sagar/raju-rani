@@ -1,0 +1,159 @@
+// Host duties for an online room (free Firebase plan: the host's device deals and referees).
+// Every function re-checks the room state, so running it twice is harmless.
+import { doc, getDoc, runTransaction, setDoc, updateDoc, writeBatch } from "firebase/firestore";
+import {
+  newDeal, autoAssign, assignmentOf, startRound, makeGuess, finderOf, targetOf, eligible, roundPoints,
+  holderOf, botGuess, rolesFor, type Deal, type RoundState, type Assignment,
+} from "@rrm/engine";
+import { describeGuess } from "../game/describe";
+import { db, type Room, type PrivateDeal, type RoundRec, PICK_MS, ANNOUNCE_MS, FLASH_MS, NEXT_MS } from "./fb";
+
+const roomRef = (code: string) => doc(db, "rooms", code);
+const dealRef = (code: string) => doc(db, "rooms", code, "private", "deal");
+const handRef = (code: string, uid: string) => doc(db, "rooms", code, "hands", uid);
+
+function stateOf(p: PrivateDeal): RoundState {
+  let s = startRound(p.initial!);
+  for (const a of p.accused) s = makeGuess(s, a);
+  return s;
+}
+
+export async function startGame(room: Room) {
+  const n = room.players.length;
+  rolesFor(n);
+  const totals: Record<string, number> = {};
+  room.playerUids.forEach((u) => (totals[u] = 0));
+  await updateDoc(roomRef(room.code), { status: "playing", totals, history: [], winners: [], startedAt: Date.now() });
+  await newRound(room.code, 1, n);
+}
+
+export async function newRound(code: string, round: number, n: number) {
+  const d = newDeal(n);
+  const priv: PrivateDeal = { round, cards: d.cards, initial: null, accused: [] };
+  await setDoc(dealRef(code), priv);
+  await updateDoc(roomRef(code), {
+    round, phase: "pick", picks: {}, deadline: Date.now() + PICK_MS, revealed: {}, finder: null, target: null,
+    guessNo: 0, guessReq: null, events: [],
+  });
+}
+
+/** Called by the host on every room change and every half second. */
+export async function hostTick(room: Room): Promise<void> {
+  if (room.status !== "playing") return;
+  const now = Date.now();
+  const n = room.players.length;
+  const code = room.code;
+
+  if (room.phase === "pick") {
+    const picked = Object.keys(room.picks || {}).length;
+    if (picked < n && now < room.deadline) return;
+    const priv = (await getDoc(dealRef(code))).data() as PrivateDeal | undefined;
+    if (!priv || priv.round !== room.round || priv.initial) return;
+    let deal: Deal = { cards: priv.cards, picks: {} };
+    for (const [k, v] of Object.entries(room.picks || {})) deal.picks[Number(k)] = v;
+    deal = autoAssign(deal, room.playerUids);
+    const a: Assignment = assignmentOf(deal);
+    const s = startRound(a);
+    const b = writeBatch(db);
+    for (const uid of room.playerUids) b.set(handRef(code, uid), { round: room.round, role: a[uid], v: 0 });
+    b.set(dealRef(code), { ...priv, initial: a, accused: [] });
+    const picks: Record<string, string> = {};
+    Object.entries(deal.picks).forEach(([k, v]) => (picks[k] = v));
+    b.update(roomRef(code), { phase: "announce", picks, revealed: s.revealed, deadline: now + ANNOUNCE_MS });
+    await b.commit();
+    return;
+  }
+
+  if (room.phase === "announce") {
+    if (now < room.deadline) return;
+    const priv = (await getDoc(dealRef(code))).data() as PrivateDeal;
+    const s = stateOf(priv);
+    await updateDoc(roomRef(code), { phase: "chain", finder: finderOf(s), target: targetOf(s), deadline: now + room.settings.guessSeconds * 1000 });
+    return;
+  }
+
+  if (room.phase === "chain") {
+    const req = room.guessReq;
+    const valid = req && req.guessNo === room.guessNo && req.by === room.finder;
+    if (!valid && now < room.deadline) return;
+    const priv = (await getDoc(dealRef(code))).data() as PrivateDeal;
+    const s = stateOf(priv);
+    if (s.done || finderOf(s) !== room.finder) return;
+    let accused = valid ? req!.accused : botGuess(s);
+    if (!eligible(s).includes(accused)) accused = botGuess(s);
+    const next = makeGuess(s, accused);
+    const events = describeGuess(s, next, !valid);
+    const b = writeBatch(db);
+    b.set(dealRef(code), { ...priv, accused: [...priv.accused, accused] });
+    const g = next.guesses[next.guesses.length - 1];
+    if (!g.correct) {
+      b.set(handRef(code, g.finder), { round: room.round, role: next.hands[g.finder], v: next.guesses.length });
+      b.set(handRef(code, g.accused), { round: room.round, role: next.hands[g.accused], v: next.guesses.length });
+    }
+    b.update(roomRef(code), {
+      phase: "flash", revealed: next.revealed, events, guessNo: room.guessNo + 1, guessReq: null,
+      deadline: now + FLASH_MS + (events.length > 1 ? 1200 : 0),
+    });
+    await b.commit();
+    return;
+  }
+
+  if (room.phase === "flash") {
+    if (now < room.deadline) return;
+    const priv = (await getDoc(dealRef(code))).data() as PrivateDeal;
+    const s = stateOf(priv);
+    if (!s.done) {
+      await updateDoc(roomRef(code), { phase: "chain", finder: finderOf(s), target: targetOf(s), deadline: now + room.settings.guessSeconds * 1000 });
+      return;
+    }
+    // round finished: score it exactly once (transaction checks the round number)
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(roomRef(code));
+      const r = snap.data() as Room;
+      if (r.phase !== "flash" || r.round !== room.round || (r.history || []).some((h) => h.round === r.round)) return;
+      const points = roundPoints(s);
+      const totalsAfter = { ...r.totals };
+      for (const u of r.playerUids) totalsAfter[u] = (totalsAfter[u] ?? 0) + points[u];
+      const rec: RoundRec = {
+        round: r.round, king: holderOf(s.hands, "raju"), final: s.hands, points, totalsBefore: r.totals, totalsAfter,
+        guesses: s.guesses.map((x) => ({ correct: x.correct })),
+      };
+      tx.update(roomRef(code), { phase: "roundEnd", totals: totalsAfter, history: [...(r.history || []), rec], revealed: s.hands, deadline: now + NEXT_MS });
+    });
+    return;
+  }
+
+  if (room.phase === "roundEnd") {
+    if (now < room.deadline) return;
+    await advance(room);
+  }
+}
+
+export async function advance(room: Room) {
+  if (room.phase !== "roundEnd") return;
+  if (room.round >= room.settings.rounds) {
+    const top = Math.max(...room.playerUids.map((u) => room.totals[u] ?? 0));
+    await updateDoc(roomRef(room.code), { status: "finished", phase: "done", winners: room.playerUids.filter((u) => (room.totals[u] ?? 0) === top) });
+  } else {
+    await newRound(room.code, room.round + 1, room.players.length);
+  }
+}
+
+/** Host: reset a finished room so the same friends can play again. */
+export async function backToLobby(code: string) {
+  await updateDoc(roomRef(code), {
+    status: "lobby", phase: "lobby", round: 0, picks: {}, revealed: {}, finder: null, target: null, guessNo: 0,
+    guessReq: null, events: [], totals: {}, history: [], winners: [],
+  });
+}
+
+/** Any player: take over as host if the host has been offline too long (first online player in seat order). */
+export async function claimHost(code: string, me: string, onlineUids: string[]) {
+  await runTransaction(db, async (tx) => {
+    const r = (await tx.get(roomRef(code))).data() as Room;
+    if (!r || onlineUids.includes(r.hostUid)) return;
+    const next = r.playerUids.find((u) => onlineUids.includes(u));
+    if (next !== me) return;
+    tx.update(roomRef(code), { hostUid: me });
+  });
+}

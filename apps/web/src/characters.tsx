@@ -8,7 +8,7 @@ export const ROLE_COLORS: Record<RoleId, { main: string; dark: string; glow: str
   raju:        { main: "#B0283A", dark: "#5c0f1d", glow: "#f0c75e" },
   rani:        { main: "#1F6B4F", dark: "#0b3326", glow: "#9fe0c0" },
   senapathi:   { main: "#7d8a98", dark: "#2f3640", glow: "#d9dfe6" },
-  sainikudu:   { main: "#9C6B30", dark: "#4a3212", glow: "#f2c58a" },
+  police:      { main: "#8a7440", dark: "#3d3215", glow: "#efe0a8" },
   vidushakudu: { main: "#E08A1E", dark: "#6b3a06", glow: "#7fe0e0" },
   mantri:      { main: "#5B3A8C", dark: "#2a1748", glow: "#d6c0ff" },
   donga:       { main: "#2B2B33", dark: "#0c0c10", glow: "#8f8fa3" },
@@ -91,17 +91,21 @@ function Portrait({ role }: { role: RoleId }) {
           <rect x="57" y="54" width="6" height="18" rx="2" fill="#a7b0bb" stroke="#4f5a66" strokeWidth="1" />
         </g>
       );
-    case "sainikudu":
+    case "police":
       return (
         <g>
-          <Body fill="#9C6B30" trim="#e0b060" />
+          <Body fill="#a8915a" />
+          <path d="M60 104 V150" stroke="#6e5c30" strokeWidth="2" />
+          {[116, 128, 140].map((y) => <circle key={y} cx="60" cy={y} r="2.2" fill={GOLD} />)}
+          <path d="M22 122 h22 M76 122 h22" stroke="#6e5c30" strokeWidth="3" />
+          <path d="M44 106 l16 10 l16 -10" stroke="#7a2a2a" strokeWidth="3" fill="none" />
           <Face />
-          <path d="M37 62 q2 -28 23 -28 q21 0 23 28 q-10 -6 -23 -6 q-13 0 -23 6z" fill="#c4581e" />
-          <path d="M38 50 q22 -12 44 0 M39 57 q21 -9 42 0" stroke="#8a3a10" strokeWidth="2" fill="none" />
-          <circle cx="60" cy="42" r="3" fill={GOLD} />
-          <circle cx="32" cy="132" r="22" fill="#7a4c1c" stroke={GOLD} strokeWidth="3" />
-          <circle cx="32" cy="132" r="13" fill="none" stroke={GOLD_D} strokeWidth="2" />
-          <circle cx="32" cy="132" r="5" fill={GOLD} />
+          <path d="M36 60 q2 -22 24 -24 q22 2 24 24z" fill="#3a3f8a" />
+          <rect x="33" y="56" width="54" height="8" rx="3" fill="#20245e" />
+          <path d="M33 62 q27 8 54 0" stroke="#111" strokeWidth="3" fill="none" />
+          <path d="M60 40 l5 4 v6 l-5 3 l-5 -3 v-6z" fill={GOLD} stroke={GOLD_D} strokeWidth="1" />
+          <path d="M92 150 L106 96" stroke="#6b3d16" strokeWidth="5" strokeLinecap="round" />
+          <path d="M104 100 l4 -10" stroke="#c9a04a" strokeWidth="5" strokeLinecap="round" />
         </g>
       );
     case "vidushakudu":

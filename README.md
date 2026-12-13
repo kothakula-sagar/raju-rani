@@ -1,24 +1,41 @@
 # Raju Rani Mantri – The Royal Game
 
-**Play now (offline game, Phase 2):** https://kothakula-sagar.github.io/raju-rani/royal/
+**Play:** https://kothakula-sagar.github.io/raju-rani/royal/
 
-The older online test version (Firebase, Police/Chor rules) is still live at https://kothakula-sagar.github.io/raju-rani/ until Phase 3 replaces it.
+## Rules (chain game)
+| Players | Chain — each one finds the next |
+|---|---|
+| 4 | Raju → Rani → Mantri → Donga |
+| 5 | Raju → Rani → Mantri → Police → Donga |
+| 6 | Raju → Rani → Mantri → Senapathi → Police → Donga |
+| 7 | Raju → Rani → Mantri → Senapathi → Vidushakudu → Police → Donga |
 
-## Phase 2 — what is built and tested
-- Rules engine for 4–7 players (`packages/engine`): secure shuffle, one card each, suspects, scoring, timeouts, joint winners. 27 unit tests.
-- Play with Computer (1 human + bots), Local Multiplayer (pass-and-play with privacy hand-off), Practice Mode with hints.
-- Splash, welcome, profile, home, setup, card pick, private reveal, Royal Announcement, guess with timer, capture/escape result, round result with 5-second auto next round, winner with confetti, How to Play, Characters, Settings (English/Telugu, 5 themes, sound, vibration, reduced motion).
-- Installable PWA that works offline after the first visit.
+- After everyone picks a card, the Raju is announced (3 seconds) and must find the Rani.
+- Right guess: that card is revealed and its holder searches next.
+- Wrong guess: the guesser and the accused **swap cards**; the accused now holds the guesser's card and searches.
+- The last hidden card is revealed automatically. Everyone scores the card they hold:
+  Raju 1000, Rani 900, Mantri 800, Senapathi 700, Vidushakudu 600, Police 500, Donga 0.
+
+## Modes
+- **Play with Friends (online):** sign in with Google (Gmail name + photo), create a room, share the 6-letter code / link / WhatsApp. The host starts when 4–7 players are in and all are online. Everyone sees picks and card flips live. Each game is saved to every player's history.
+- **Play with Computer**, **Local Multiplayer** (pass-and-play), **Practice Mode** — offline.
+
+## Firebase setup (free Spark plan)
+1. Authentication → Sign-in method → enable **Google**.
+2. Authentication → Settings → Authorized domains → add `kothakula-sagar.github.io`.
+3. Firestore Database → Rules → paste `firebase/firestore.rules` → Publish.
+
+On the free plan the host's phone deals the cards and referees. Players only ever receive their own card, but a host who opens the Firebase console could see the deal.
+If the host goes offline for 40 seconds, the next online player takes over automatically.
 
 ## Develop
 ```
 cd apps/web
 npm install
-npm run dev        # local dev server
-npm test           # engine unit tests
-npm run build      # production build in apps/web/dist
+npm run dev     # local dev server
+npm test        # 26 engine tests + 7 simulated online games
+npm run build   # production build in apps/web/dist → copy to royal/ to publish
 ```
-To publish: copy `apps/web/dist` to `royal/` and push.
 
 ---
 

@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import type { RoleId } from "@rrm/engine";
-import { ROLES } from "@rrm/engine";
+import { ROLE_POINTS } from "@rrm/engine";
 import { CharacterArt } from "./characters";
 import { DICTS, fmt, TELUGU_NAMES } from "./i18n";
 import { useStore } from "./store";
@@ -102,9 +102,7 @@ export function BigCard({ role }: { role: RoleId }) {
 }
 
 export function rolePointsText(role: RoleId, d: (typeof DICTS)["en"]): string {
-  if (role === "mantri") return d.pointsCorrectOnly;
-  if (role === "donga") return d.pointsEscape;
-  return fmt(d.points, { n: ROLES[role].points.toLocaleString("en-IN") });
+  return fmt(d.points, { n: ROLE_POINTS[role].toLocaleString("en-IN") });
 }
 
 export function TimerRing({ total, left }: { total: number; left: number }) {

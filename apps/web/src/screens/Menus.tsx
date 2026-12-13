@@ -87,7 +87,7 @@ export function ProfileSetup({ onDone, onBack }: { onDone: () => void; onBack?: 
   );
 }
 
-export type HomeAction = "computer" | "local" | "practice" | "howto" | "characters" | "settings";
+export type HomeAction = "computer" | "local" | "practice" | "online" | "howto" | "characters" | "settings";
 
 export function Home({ go }: { go: (a: HomeAction) => void }) {
   const { d, f } = useT();
@@ -106,11 +106,12 @@ export function Home({ go }: { go: (a: HomeAction) => void }) {
       </div>
       <h1 className="logo md" style={{ margin: "4px 0 2px" }}>{d.gameName}</h1>
 
+      <button className="menu-btn" onClick={tap("online")} style={{ background: "linear-gradient(#2f6fa8,#173a5e)" }}><span className="ico" aria-hidden="true">👥</span><span><b>{d.playFriends}</b><small>{d.playFriendsSub}</small></span></button>
       <button className="menu-btn green" onClick={tap("computer")}><span className="ico" aria-hidden="true">♚</span><span><b>{d.playComputer}</b><small>{d.playComputerSub}</small></span></button>
       <button className="menu-btn" onClick={tap("local")}><span className="ico" aria-hidden="true">⇄</span><span><b>{d.playLocal}</b><small>{d.playLocalSub}</small></span></button>
       <button className="menu-btn purple" onClick={tap("practice")}><span className="ico" aria-hidden="true">✎</span><span><b>{d.practice}</b><small>{d.practiceSub}</small></span></button>
 
-      {[d.playFriends, d.playOnline, d.tournament].map((t) => (
+      {[d.playOnline, d.tournament].map((t) => (
         <button key={t} className="menu-btn" disabled style={{ minHeight: 56 }} aria-label={`${t}: ${d.comingSoon}`}>
           <span className="grow"><b style={{ fontSize: 16 }}>{t}</b></span><span className="soon">{d.comingSoon}</span>
         </button>

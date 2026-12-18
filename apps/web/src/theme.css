@@ -265,3 +265,85 @@ input[type="range"] { width: 140px; accent-color: var(--maroon); min-height: 44p
 .dot { position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border-radius: 50%; background: #8a8a8a; border: 2px solid var(--panel); }
 .dot.on { background: #3ad07a; }
 .err { color: #ffb4a6; font-size: 14px; text-align: center; }
+
+/* Responsive court: every card scales inside its own layout slot. */
+html, body, #root, main { width: 100%; min-width: 0; }
+html { overflow-x: clip; }
+.screen { max-width: 540px; padding-inline: clamp(12px, 4vw, 20px); min-width: 0; }
+.screen .screen { padding-inline: 0; min-height: 0; }
+.screen > *, .row > *, .frame > *, .card-grid > *, .event-grid > * { min-width: 0; max-width: 100%; }
+.screen h1, .screen h2, .screen h3, .banner, .btn, .grow, .seat .role, .muted { overflow-wrap: anywhere; }
+.topbar > :first-child, .topbar > :last-child { flex: 0 0 44px; }
+.topbar h2 { min-width: 0; font-size: clamp(16px, 4.7vw, 20px); }
+.banner { max-width: 100%; padding-inline: clamp(12px, 4vw, 28px); }
+.big-card { width: min(100%, 240px); max-width: 100%; margin-inline: auto; }
+.big-card > svg { width: 100%; height: auto; display: block; }
+.big-card .nm { font-size: clamp(13px, 4.4vw, 22px); overflow-wrap: anywhere; }
+.big-card .nm small { font-size: clamp(10px, 3vw, 14px); }
+.announcement-content { width: 100%; text-align: center; min-width: 0; }
+.announcement-card { width: min(100%, 168px, 34dvh); margin-inline: auto; }
+.event-card { width: min(100%, 146px, 28dvh); margin: 6px auto 0; }
+.event-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; }
+.event-grid.multiple { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.event-grid.multiple .result-flash { height: 100%; padding: 8px 5px 12px; border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); border-radius: 14px; background: rgba(0,0,0,.16); }
+.event-grid.multiple .result-flash h2 { font-size: clamp(13px, 3.5vw, 17px) !important; }
+.event-grid.multiple .result-flash p { font-size: 12px; }
+.event-grid.multiple .event-card { width: min(100%, 120px, 24dvh); }
+.result-flash { padding: 10px 4px; min-width: 0; }
+.result-flash h2 { font-size: clamp(16px, 4.8vw, 22px) !important; line-height: 1.3; }
+.card-grid { gap: 18px clamp(6px, 2.5vw, 12px); width: 100%; }
+.card-grid > * { display: flex; justify-content: center; }
+.card { display: block; min-width: 0; }
+.card:disabled { cursor: default; }
+.card-front .nm { overflow-wrap: anywhere; }
+.card-owner { max-width: 100%; padding-inline: 5px; }
+.court { grid-template-columns: repeat(auto-fit, minmax(min(92px, 29%), 1fr)); gap: 10px 8px; }
+.seat { min-width: 0; padding-inline: 4px; }
+.seat .role { max-width: 100%; }
+.seat .tag { right: 2px; padding-inline: 4px; font-size: 9px; }
+.seat .tag + .tag { left: 2px !important; }
+.suspect { min-width: 0; }
+.suspect > span:not(.radio) { min-width: 0; overflow-wrap: anywhere; }
+.suspect .radio, .timer { flex-shrink: 0; }
+.shuffle-stage { position: relative; height: 170px; width: 100%; overflow: hidden; }
+.frame { min-width: 0; padding-inline: clamp(10px, 3vw, 16px); }
+.score { table-layout: fixed; }
+.score th, .score td { overflow-wrap: anywhere; }
+.score th:first-child { width: 13%; }
+.score th:nth-child(2) { width: 39%; }
+.round-score th:first-child { width: 9%; }
+.round-score th:nth-child(2) { width: 32%; }
+.round-score th:nth-child(n+3) { width: 19.66%; }
+.score td:nth-child(2) > div { min-width: 0; overflow-wrap: anywhere; }
+.score td .avatar.sm { width: 26px; height: 26px; font-size: 12px; }
+.round-countdown { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--gold); border-radius: 12px; padding: 8px 12px; color: var(--gold-hi); background: rgba(0,0,0,.25); font-weight: 700; }
+.round-countdown strong { font-size: 20px; color: #ffb19f; font-variant-numeric: tabular-nums; }
+.row .grow { min-width: 0; }
+.row input.grow { width: 0; min-width: 0; }
+.account-row, .lobby-player { flex-wrap: wrap; }
+.account-row .grow, .lobby-player .grow { flex-basis: 80px; overflow-wrap: anywhere; }
+.room-code { font-family: var(--font-head); font-size: clamp(26px, 8vw, 42px); letter-spacing: .15em; font-weight: 700; color: var(--maroon); }
+.toast { max-width: calc(100vw - 24px); text-align: center; }
+.setting-row input[type="range"] { max-width: 45%; min-width: 0; }
+@media (max-width: 380px) {
+  .screen { gap: 12px; }
+  .frame { padding-inline: 10px; }
+  .score { font-size: 12px !important; }
+  .score th { font-size: 10px !important; }
+  .score td, .score th { padding-inline: 2px !important; }
+  .score td .avatar.sm { width: 21px; height: 21px; font-size: 10px; }
+  .round-score td .avatar { display: none; }
+  .seg { gap: 5px; }
+  .seg button { min-width: 42px; font-size: 13px; padding-inline: 3px; }
+  .seat .role { font-size: 10px; }
+  .seat .nm { font-size: 12px; }
+}
+/* Keep round scores legible on parchment, and owner labels below the artwork. */
+.frame table.score { color: var(--ink); }
+.card-grid { row-gap: 25px; padding-bottom: 9px; }
+.card-owner { bottom: -17px; }
+.seat .nm { white-space: normal; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.4em; line-height: 1.2; }
+.round-score td { font-variant-numeric: tabular-nums; }
+
+.countdown-action { cursor: pointer; width: 100%; text-align: left; }
+.countdown-action:hover { background: rgba(212,175,55,.12); }

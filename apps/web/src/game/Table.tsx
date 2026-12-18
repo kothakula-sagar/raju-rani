@@ -50,7 +50,7 @@ export function Seats({ players, meId, revealed, myRole, finderId, totals, selec
               <PAvatar p={p} />
               {showOnline && <span className={`dot ${p.online ? "on" : ""}`} aria-label={p.online ? d.onlineNow : d.offlineNow} />}
             </span>
-            <span className="nm">{p.name}</span>
+            <span className="nm" title={p.name}>{p.name}</span>
             <span className="role">{pub ? d.roles[pub].name : mine ? `🔒 ${d.roles[mine].name}` : "?"}</span>
             <span className="tot">{(totals[p.id] ?? 0).toLocaleString("en-IN")}</span>
           </button>
@@ -67,7 +67,7 @@ export function PickGrid({ count, picks, label, mine, onPick, roundKey, reduced 
   const { d } = useT();
   const w = count <= 4 ? 76 : 72;
   return (
-    <div className="card-grid" style={{ gridTemplateColumns: `repeat(${Math.min(4, count)}, ${w}px)` }}>
+    <div className="card-grid" style={{ gridTemplateColumns: `repeat(${Math.min(4, count)}, minmax(0, ${w}px))` }}>
       {Array.from({ length: count }, (_, i) => {
         const owner = picks[i];
         return (
@@ -104,8 +104,8 @@ export function Announcement({ rajuName, isMe }: { rajuName: string; isMe: boole
   return (
     <div className="spotlight" style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "center" }}>
       <div className="banner">{d.announcement}</div>
-      <motion.div initial={{ scale: .6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: .5 }} style={{ textAlign: "center" }}>
-        <div style={{ width: 170, margin: "0 auto" }}><BigCard role="raju" /></div>
+      <motion.div initial={{ scale: .6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: .5 }} className="announcement-content">
+        <div className="announcement-card"><BigCard role="raju" /></div>
         <h2 className="logo md" style={{ fontSize: 22, marginTop: 10 }}>{isMe ? d.youAreRaju : f(d.isRaju, { name: rajuName })}</h2>
         <div className="frame" style={{ marginTop: 10 }}>
           <p style={{ margin: 0, fontFamily: "Noto Sans Telugu, sans-serif", fontWeight: 600, fontSize: 17 }}>“{d.rajuSays}”</p>
@@ -159,7 +159,7 @@ export function EventFlash({ ev, label, meId }: { ev: ChainEvent; label: (id: st
     if (ev.finder === meId && ev.finderNewRole) sub += " · " + f(d.youNowHold, { role: d.roles[ev.finderNewRole].name });
     role = ev.accusedNewRole;
   } else {
-    title = f(d.lastLeft, { name: label(ev.player), role: d.roles[ev.role].name });
+    title = f(ev.player === meId ? d.youLastLeft : d.lastLeft, { name: label(ev.player), role: d.roles[ev.role].name });
     role = ev.role;
   }
   return (
@@ -167,7 +167,7 @@ export function EventFlash({ ev, label, meId }: { ev: ChainEvent; label: (id: st
       {"random" in ev && ev.random && <p className="on-bg-muted" style={{ margin: 0 }}>{d.timeUpRandom}</p>}
       <h2 style={{ fontSize: 22 }}>{title}</h2>
       {sub && <p className="ivory-text" style={{ margin: "0 0 6px" }}>{sub}</p>}
-      <motion.div style={{ width: 120, margin: "6px auto 0" }} initial={{ rotateY: 90 }} animate={{ rotateY: 0 }} transition={{ duration: .5 }}>
+      <motion.div className="event-card" initial={{ rotateY: 90 }} animate={{ rotateY: 0 }} transition={{ duration: .5 }}>
         <BigCard role={role} />
       </motion.div>
     </motion.div>
@@ -188,19 +188,21 @@ export function RoundEnd({ players, meId, final, points, totalsBefore, totalsAft
   return (
     <>
       <div className="banner">{d.roundResult}</div>
+      {onNext ? <button className="round-countdown countdown-action" onClick={() => { sfx.tap(); onNext(); }}><span>{finished ? d.seeWinner : d.nextRound}</span><strong>{Math.max(0, left)}s →</strong></button>
+        : <div className="round-countdown" role="status"><span>{finished ? d.seeWinner : d.nextRound}</span><strong>{Math.max(0, left)}s</strong></div>}
       <div className="row" style={{ justifyContent: "center", gap: 10 }}>
         <span style={{ fontSize: 26 }} aria-hidden="true">👑</span>
         <PAvatar p={by[king]} />
         <span className="ivory-text" style={{ fontWeight: 700 }}>{d.kingOfRound}: {label(king)}</span>
       </div>
-      <div className="card-grid" style={{ gridTemplateColumns: `repeat(${Math.min(4, n)}, 72px)` }}>
+      <div className="card-grid" style={{ gridTemplateColumns: `repeat(${Math.min(4, n)}, minmax(0, 72px))` }}>
         {players.map((p) => (
           <div key={p.id}><PlayingCard width={72} role={final[p.id]} flipped owner={label(p.id)} label={`${label(p.id)}: ${d.roles[final[p.id]].name}`} /></div>
         ))}
       </div>
       <div className="frame" style={{ paddingTop: 12, marginTop: 6 }}>
         <p className="muted" style={{ textAlign: "center", margin: "0 0 8px" }}>{d.swaps}: {swaps}</p>
-        <table className="score">
+        <table className="score round-score">
           <thead><tr><th>{d.rank}</th><th style={{ textAlign: "left" }}>{d.players}</th><th>{d.prev}</th><th>{d.pts}</th><th>{d.total}</th></tr></thead>
           <tbody>
             {order.map((p) => (
@@ -215,10 +217,7 @@ export function RoundEnd({ players, meId, final, points, totalsBefore, totalsAft
           </tbody>
         </table>
       </div>
-      {onNext ? (
-        <button className="btn green" onClick={() => { sfx.tap(); onNext(); }}>{finished ? d.seeWinner : d.nextRound} · {Math.max(0, left)}</button>
-      ) : null}
-      <p className="on-bg-muted" style={{ textAlign: "center", margin: 0 }} aria-live="polite">{finished ? "" : f(d.nextRoundIn, { n: Math.max(0, left) })}</p>
+      
     </>
   );
 }

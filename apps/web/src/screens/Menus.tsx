@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { ROLE_ORDER } from "@rrm/engine";
 import { CharacterArt } from "../characters";
@@ -40,13 +40,14 @@ export function LangPicker() {
 
 export function Welcome({ onNext }: { onNext: () => void }) {
   const { d } = useT();
+  const swipeAt = useRef(0);
   return (
     <div className="screen center">
       <h1 className="logo lg">{d.gameName}</h1>
       <span className="sub-ribbon">{d.subtitle}</span>
       <p className="tagline">{d.tagline}</p>
       <div className="banner small" style={{ marginTop: 6 }}>{d.welcomeTitle}</div>
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", width: "100%", padding: "6px 2px 10px", scrollSnapType: "x mandatory" }}>
+      <div onScroll={() => { if (Date.now() - swipeAt.current > 300) { swipeAt.current = Date.now(); sfx.swipe(); } }} style={{ display: "flex", gap: 8, overflowX: "auto", width: "100%", padding: "6px 2px 10px", scrollSnapType: "x mandatory" }}>
         {ROLE_ORDER.map((r, i) => (
           <motion.div key={r} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * .08 }}
             style={{ flex: "0 0 86px", borderRadius: 12, overflow: "hidden", border: "2px solid var(--gold)", scrollSnapAlign: "start", background: "var(--panel)" }}>

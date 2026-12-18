@@ -1,0 +1,17 @@
+import React from "react";
+import { createRoot } from "react-dom/client";
+import { Announcement, EventFlash, Seats, PickGrid, RoundEnd, MyCard, GuessPanel } from "../src/game/Table";
+import { Background, TopBar } from "../src/ui";
+import { store } from "../src/store";
+import "../src/theme.css";
+const n = +new URLSearchParams(location.search).get("n")! || 7;
+const phase = new URLSearchParams(location.search).get("phase") || "announce";
+const lang = new URLSearchParams(location.search).get("lang") === "te" ? "te" : "en";
+store.setSettings({lang, reducedMotion: true}); document.documentElement.lang = lang;
+const players = Array.from({length:n},(_,i)=>({id:"p"+i,name:["Hemadri .N", "Sagar Kothakula", "Deepa A", "LongPlayerNameExample", "Ravi","Anu","Priya"][i],color:"#6951a8",online:true}));
+const order = ["raju","rani","mantri","senapathi","vidushakudu","police","donga"] as const;
+const final = Object.fromEntries(players.map((p,i)=>[p.id,order[i]]));
+const pts = Object.fromEntries(players.map((p,i)=>[p.id,1000-i*100]));
+const totals = Object.fromEntries(players.map((p,i)=>[p.id,24500-i*200]));
+const seats = <Seats players={players} meId="p1" revealed={{p2:"raju"}} myRole="donga" totals={totals} hostId="p1" showOnline />;
+createRoot(document.getElementById("root")!).render(<><Background/><main className="screen"><TopBar title="Round 5 of 5" onBack={()=>{}}/>{phase==="announce" ? <><Announcement rajuName="Deepa A" isMe={false}/>{seats}</> : phase==="events" ? <><div className="event-grid multiple"><EventFlash ev={{kind:"found",finder:"p0",accused:"p2",role:"mantri"}} label={id=>players.find(p=>p.id===id)!.name} meId="p1"/><EventFlash ev={{kind:"last",player:"p1",role:"donga"}} label={id=>id==="p1"?"You":id} meId="p1"/></div>{seats}</> : phase==="roundEnd" ? <RoundEnd players={players} meId="p1" final={final} king="p0" points={pts} totalsBefore={totals} totalsAfter={totals} swaps={2} left={4} finished={false} onNext={()=>{}}/> : phase==="pick" ? <><PickGrid count={n} picks={{1:"p1"}} label={id=>id} mine={-1} onPick={()=>{}} roundKey={1} reduced/>{seats}</> : phase==="mycard" ? <MyCard role="vidushakudu" title="Your Card"/> : <><GuessPanel target="vidushakudu" options={players} sel="p2" onSel={()=>{}} onConfirm={()=>{}}/>{seats}</>}</main></>);

@@ -57,7 +57,7 @@ export function Winner({ summary, onAgain, onHome, onRecord, againLabel }: {
           <rect x="54" y="64" width="12" height="18" fill="#C9A13A" /><rect x="38" y="82" width="44" height="12" rx="3" fill="#E2B84A" stroke="#8C6A17" strokeWidth="2" />
           <path d="M60 18 l4 9 l10 1 l-7.5 6.5 l2.5 10 l-9 -5.5 l-9 5.5 l2.5 -10 l-7.5 -6.5 l10 -1z" fill="#fff6cf" />
         </svg>
-        <div style={{ display: "flex", justifyContent: "center", gap: 12, marginTop: 6 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 12, marginTop: 6 }}>
           {win.map((w) => <PAvatar key={w} p={by[w]} size="lg" />)}
         </div>
         <h1 className="logo md" style={{ marginTop: 10 }}>{win.map(label).join(" & ")}</h1>

@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { MatchState } from "@rrm/engine";
 import { Background } from "./ui";
+import { MotionConfig } from "framer-motion";
+import { useInteractionSounds } from "./sound";
 import { useStore, AVATAR_COLORS } from "./store";
 import { Splash, Welcome, ProfileSetup, Home, type HomeAction } from "./screens/Menus";
 import { Setup } from "./screens/Setup";
@@ -21,6 +23,7 @@ const PRACTICE_BOTS = ["Suresh", "Anu", "Kiran"];
 
 export default function App() {
   const { settings, profile } = useStore();
+  useInteractionSounds();
   const [screen, setScreen] = useState<Screen>(() => {
     const code = new URLSearchParams(location.search).get("room");
     return code ? { k: "online", code: code.toUpperCase() } : { k: "splash" };
@@ -80,5 +83,5 @@ export default function App() {
     case "characters": view = <Characters onBack={home} />; break;
     case "settings": view = <Settings onBack={home} onEditProfile={() => setScreen({ k: "profile", back: true })} />; break;
   }
-  return <><Background /><main>{view}</main></>;
+  return <MotionConfig reducedMotion={settings.reducedMotion ? "always" : "user"}><Background /><main>{view}</main></MotionConfig>;
 }

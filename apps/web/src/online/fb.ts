@@ -112,6 +112,6 @@ export const serverNow = () => Date.now() + serverOffset;
 export const PICK_MS = 15000;
 export const ANNOUNCE_MS = 5500;     // 2.5 s to see your card, then the 3-second royal announcement
 export const FLASH_MS = 2600;
-export const NEXT_MS = 5000;
+export const NEXT_MS = 4000;
 export const ONLINE_WINDOW_MS = 40000;
 export const HEARTBEAT_MS = 15000;

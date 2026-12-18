@@ -1,13 +1,106 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Raju Rani Mantri – The Royal Game</title>
-<script>location.replace("royal/" + location.search + location.hash);</script>
-<meta http-equiv="refresh" content="0; url=royal/">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Raju Rani Mantri Game Online – Play Free with Friends</title>
+  <meta name="description" content="Play Raju Rani Mantri, the royal Indian chit game, free online with 4–7 friends, offline with computer opponents, or on one phone. Learn the rules and play in English or Telugu.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#290812">
+  <link rel="canonical" href="https://kothakula-sagar.github.io/raju-rani/">
+  <link rel="icon" href="royal/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="royal/icons/icon-192.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Raju Rani Mantri">
+  <meta property="og:title" content="Raju Rani Mantri – Play the Royal Game">
+  <meta property="og:description" content="Hide your identity, find the next royal role and outscore your friends. Play free with 4–7 players.">
+  <meta property="og:url" content="https://kothakula-sagar.github.io/raju-rani/">
+  <meta property="og:image" content="https://kothakula-sagar.github.io/raju-rani/assets/social-card.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Raju, Rani and Mantri royal character cards">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Raju Rani Mantri – Play Free Online">
+  <meta name="twitter:description" content="A royal guessing game for 4–7 friends. Play online or offline.">
+  <meta name="twitter:image" content="https://kothakula-sagar.github.io/raju-rani/assets/social-card.jpg">
+  <link rel="stylesheet" href="assets/landing.css">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://kothakula-sagar.github.io/raju-rani/#website","url":"https://kothakula-sagar.github.io/raju-rani/","name":"Raju Rani Mantri","inLanguage":"en"},{"@type":["VideoGame","WebApplication"],"@id":"https://kothakula-sagar.github.io/raju-rani/#game","name":"Raju Rani Mantri – The Royal Game","alternateName":["Raju Rani Mantri Police","Raju Rani Mantri Donga"],"url":"https://kothakula-sagar.github.io/raju-rani/royal/","description":"A free Indian royal role-guessing chit game for 4–7 players, with online rooms, local multiplayer, computer opponents and practice.","applicationCategory":"GameApplication","operatingSystem":"Any modern web browser","gamePlatform":"Web browser","genre":["Card game","Party game"],"inLanguage":["en","te"],"image":"https://kothakula-sagar.github.io/raju-rani/assets/social-card.jpg","offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},"isAccessibleForFree":true}]}
+  </script>
+  <script>
+    // Preserve older room invitations to the repository root, without redirecting search visitors.
+    if (new URLSearchParams(location.search).has("room")) location.replace("royal/" + location.search + location.hash);
+  </script>
 </head>
-<body style="background:#3a0a17;color:#F5E8CC;font-family:sans-serif;text-align:center;padding-top:40vh">
-<a href="royal/" style="color:#F3D77A">Open Raju Rani Mantri – The Royal Game</a>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="header">
+    <nav class="nav wrap" aria-label="Main navigation">
+      <a class="brand" href="./"><img src="royal/icons/icon.svg" width="40" height="40" alt=""><span>Raju Rani<br><small>THE ROYAL GAME</small></span></a>
+      <div class="nav-links"><a href="#rules">How to play</a><a href="#characters">Characters</a><a class="nav-play" href="royal/">Play now <span aria-hidden="true">→</span></a></div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <p class="eyebrow">THE CLASSIC INDIAN CHIT GAME, REIMAGINED</p>
+        <h1>Raju Rani<br><em>Mantri</em></h1>
+        <p class="lead">A secret identity. A royal mystery. Gather your friends and find out who holds the crown.</p>
+        <div class="actions"><a class="gold-button" href="royal/">Play free now <span aria-hidden="true">→</span></a><a class="text-button" href="#rules">Learn the rules <span aria-hidden="true">↓</span></a></div>
+        <div class="hero-facts"><span><strong>4–7</strong> players</span><span><strong>Online</strong> &amp; offline</span><span><strong>English</strong> &amp; తెలుగు</span></div>
+      </div>
+      <div class="hero-art" aria-label="Illustrated Raju, Rani and Mantri cards">
+        <div class="arch"></div>
+        <div class="royal-card side left"><img src="assets/roles/rani.png" alt="Rani, the queen"><span>RANI <small>రాణి</small></span></div>
+        <div class="royal-card side right"><img src="assets/roles/mantri.png" alt="Mantri, the minister"><span>MANTRI <small>మంత్రి</small></span></div>
+        <div class="royal-card front"><img src="assets/roles/raju.png" alt="Raju, the king"><span>RAJU <small>రాజు</small></span></div>
+      </div>
+    </section>
+    <section class="section modes" id="modes">
+      <div class="wrap">
+        <div class="section-heading"><p class="eyebrow">PLAY YOUR WAY</p><h2>Four ways to enter the kingdom</h2><p>Choose your court, deal the cards and make your guesses.</p></div>
+        <div class="mode-grid">
+          <article><span class="mode-icon" aria-hidden="true">♟</span><h3>Play with friends</h3><p>Create an online room, sign in with Google and invite friends with a six-character code or shareable link.</p></article>
+          <article><span class="mode-icon" aria-hidden="true">♚</span><h3>Play with computer</h3><p>Challenge royal bots, choose the number of rounds and adjust the difficulty and guess timer.</p></article>
+          <article><span class="mode-icon" aria-hidden="true">⇄</span><h3>Local multiplayer</h3><p>Pass one phone around the group and keep your individual card secret until the reveal.</p></article>
+          <article><span class="mode-icon" aria-hidden="true">✧</span><h3>Practice mode</h3><p>Learn the card-picking and guessing flow in a guided game against computer opponents.</p></article>
+        </div>
+      </div>
+    </section>
+    <section class="section wrap" id="rules">
+      <div class="section-heading"><p class="eyebrow">THE RULES</p><h2>Find the court. Keep the crown.</h2><p>Every round starts with a shuffled deck and a secret role for every player.</p></div>
+      <div class="rules-grid">
+        <article><span class="step">01</span><h3>Pick your card</h3><p>Choose one face-down card. Keep your identity secret from the other players.</p></article>
+        <article><span class="step">02</span><h3>Find the next role</h3><p>Raju is revealed and searches for Rani. Each correct guess reveals the next role in the chain.</p></article>
+        <article><span class="step">03</span><h3>Guess or swap</h3><p>A wrong guess swaps the guesser's card with the accused player's card. The new holder continues the search.</p></article>
+        <article><span class="step">04</span><h3>Win the crown</h3><p>The last hidden role is revealed. Get points for the card you finish with; the highest cumulative score wins.</p></article>
+      </div>
+      <div class="chain"><span>RAJU</span><b>→</b><span>RANI</span><b>→</b><span>MANTRI</span><b>→</b><span>DONGA</span><small>Example chain for 4 players. Extra roles join as the court grows.</small></div>
+    </section>
+    <section class="section court-section" id="characters">
+      <div class="wrap">
+        <div class="section-heading"><p class="eyebrow">MEET THE COURT</p><h2>Seven roles. One royal winner.</h2><p>Points are awarded according to your final role in each round.</p></div>
+        <div class="role-grid">
+          <article><img src="assets/roles/raju.png" alt="Raju card" loading="lazy" width="320" height="400"><h3>Raju</h3><span>King · 1,000 pts</span></article>
+          <article><img src="assets/roles/rani.png" alt="Rani card" loading="lazy" width="320" height="400"><h3>Rani</h3><span>Queen · 900 pts</span></article>
+          <article><img src="assets/roles/mantri.png" alt="Mantri card" loading="lazy" width="320" height="400"><h3>Mantri</h3><span>Minister · 800 pts</span></article>
+          <article><img src="assets/roles/senapathi.png" alt="Senapathi card" loading="lazy" width="320" height="400"><h3>Senapathi</h3><span>Commander · 700 pts</span></article>
+          <article><img src="assets/roles/vidushakudu.png" alt="Vidushakudu card" loading="lazy" width="320" height="400"><h3>Vidushakudu</h3><span>Jester · 600 pts</span></article>
+          <article><img src="assets/roles/police.png" alt="Police card" loading="lazy" width="320" height="400"><h3>Police</h3><span>Guard · 500 pts</span></article>
+          <article><img src="assets/roles/donga.png" alt="Donga card" loading="lazy" width="320" height="400"><h3>Donga</h3><span>Thief · 0 pts</span></article>
+        </div>
+      </div>
+    </section>
+    <section class="section wrap faq" id="faq">
+      <div class="section-heading"><p class="eyebrow">FAQ</p><h2>Before you play</h2></div>
+      <details><summary>Is Raju Rani Mantri free to play?</summary><p>Yes. Open the game in your web browser for free.</p></details>
+      <details><summary>How many people can play?</summary><p>Choose 4, 5, 6 or 7 players. Each player receives one unique role.</p></details>
+      <details><summary>Can I play without an internet connection?</summary><p>Computer, local and practice modes work offline after the game has loaded and its offline cache is ready. Playing with friends online needs internet and Google sign-in.</p></details>
+      <details><summary>Can I play in Telugu?</summary><p>Yes. Choose English or Telugu when you first open the game or switch languages in Settings.</p></details>
+    </section>
+    <section class="final-cta wrap"><img src="royal/icons/icon.svg" width="64" height="64" alt=""><h2>The royal court awaits.</h2><p>Deal the cards and discover who will rule the kingdom.</p><a class="gold-button" href="royal/">Start playing <span aria-hidden="true">→</span></a></section>
+  </main>
+  <footer class="wrap footer"><span>Raju Rani Mantri · The Royal Game</span><a href="https://github.com/kothakula-sagar/raju-rani">View on GitHub →</a></footer>
 </body>
 </html>

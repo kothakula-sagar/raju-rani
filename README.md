@@ -1,102 +1,59 @@
 # Raju Rani Mantri – The Royal Game
 
-**Play:** https://kothakula-sagar.github.io/raju-rani/royal/
+**[Public landing page](https://kothakula-sagar.github.io/raju-rani/)** · **[Play the game](https://kothakula-sagar.github.io/raju-rani/royal/)**
 
-## Rules (chain game)
-| Players | Chain — each one finds the next |
+A mobile-first Indian role-guessing chit game for four to seven players, with English and Telugu interfaces. Play online with friends (Google sign-in), offline against computer opponents, local pass-and-play, or guided practice.
+
+## Rules
+
+| Players | Chain — each holder searches for the next role |
 |---|---|
 | 4 | Raju → Rani → Mantri → Donga |
 | 5 | Raju → Rani → Mantri → Police → Donga |
 | 6 | Raju → Rani → Mantri → Senapathi → Police → Donga |
 | 7 | Raju → Rani → Mantri → Senapathi → Vidushakudu → Police → Donga |
 
-- After everyone picks a card, the Raju is announced (3 seconds) and must find the Rani.
-- Right guess: that card is revealed and its holder searches next.
-- Wrong guess: the guesser and the accused **swap cards**; the accused now holds the guesser's card and searches.
-- The last hidden card is revealed automatically. Everyone scores the card they hold:
-  Raju 1000, Rani 900, Mantri 800, Senapathi 700, Vidushakudu 600, Police 500, Donga 0.
+1. Pick a secret card. When everyone has picked, the Raju is revealed and must find Rani.
+2. Correct guess: the target card is revealed and its holder searches next.
+3. Wrong guess: the guesser and the accused swap cards; the accused now holds the guesser's role and searches.
+4. The last hidden card is revealed automatically. The round scores are added to the running total. The highest total wins the match.
 
-## Modes
-- **Play with Friends (online):** sign in with Google (Gmail name + photo), create a room, share the 6-letter code / link / WhatsApp. The host starts when 4–7 players are in and all are online. Everyone sees picks and card flips live. Each game is saved to every player's history.
-- **Play with Computer**, **Local Multiplayer** (pass-and-play), **Practice Mode** — offline.
+Role points: Raju 1000 · Rani 900 · Mantri 800 · Senapathi 700 · Vidushakudu 600 · Police 500 · Donga 0.
 
-## Firebase setup (free Spark plan)
-1. Authentication → Sign-in method → enable **Google**.
-2. Authentication → Settings → Authorized domains → add `kothakula-sagar.github.io`.
-3. Firestore Database → Rules → paste `firebase/firestore.rules` → Publish.
+## Version 0.3 — mobile and audio update
 
-On the free plan the host's phone deals the cards and referees. Players only ever receive their own card, but a host who opens the Firebase console could see the deal.
-If the host goes offline for 40 seconds, the next online player takes over automatically.
+- Responsive, centered reveal cards, paired final-role outcomes, compact score tables and full-width controls.
+- Original synthesized tap, reveal, swap/swipe, correct/incorrect and countdown sound effects; Settings includes mute and volume.
+- Four-second automatic round transition; the online host or offline player can advance manually.
+- Static, crawlable public landing page, canonical URL, metadata, social preview and project sitemap. Older room invite links continue to work.
+- Atomic online round advancement to avoid duplicate deals when a manual action and timer fire together.
 
-## Develop
-```
+## Develop and build
+
+```sh
 cd apps/web
-npm install
-npm run dev     # local dev server
-npm test        # 26 engine tests + 7 simulated online games
-npm run build   # production build in apps/web/dist → copy to royal/ to publish
+npm ci
+npm test
+npm run dev
+npm run build
+# Publish the build together with the root landing files:
+cp -a dist/. ../../royal/
 ```
 
----
+The Pages site serves the repository root on the main branch. The compiled game is in `royal/`. Keep the old hashed assets for clients still using the previous cached version. The static marketing page uses the role artwork exported from the game (`npx vite-node render-landing.tsx` from apps/web).
 
-# Raju Rani Mantri Police: Online (Firebase)
+Tests: Vitest covers scoring, chain behavior and simulated online games. The mobile layout fixture under `apps/web/tests/ui-preview.html` can be checked with `tests/e2e/responsive.py` (install Python Playwright and Chromium, run Vite on port 8813, serve the repository root under /raju-rani/ on port 8812, or override FIXTURE_URL and LANDING_URL). Test fixtures are not included in the public game build.
 
-Friends sign in, join a room with a **6-letter code**, an **invite link**, **WhatsApp**, or an **email invite**, and play live together.
-Every round and every finished game is saved in Firebase.
+## Firebase setup and limitations
 
-## What gets saved (Firestore)
-| Collection | What it holds |
-|---|---|
-| `users/{uid}` | Name, email, photo, games played, wins, total points |
-| `users/{uid}/games/{roomCode}` | Each finished game: points, rank, winner, date |
-| `rooms/{code}` | Room, players, live scores, current round |
-| `rooms/{code}/rounds/{n}` | Every round: who had which chit, the Police's guess, points |
-| `invites` | Every invite sent (who, to which email, which room, when) |
-| `mail` | Email queue for the Trigger Email extension |
+1. Enable Google authentication in Firebase and authorize `kothakula-sagar.github.io`.
+2. Publish the rules from `firebase/firestore.rules` in Firestore.
+3. Share a six-character room code or direct invitation link. The host starts when 4–7 players are online.
 
-## One-time setup (about 15 minutes)
+On the free plan the host device deals the cards and referees. The host can see the private deal in Firebase, so it is intended for trusted groups, not cheat-proof competitive play. If the host drops offline long enough, an eligible online player may take over. Keep your device active during play.
 
-1. **Create the project.** Go to https://console.firebase.google.com and click **Add project**.
-2. **Add a web app.** Open **Project settings → General → Your apps** and click the `</>` (Web) icon. Copy the `firebaseConfig` values into **firebase-config.js**.
-3. **Turn on sign-in.** Open **Build → Authentication → Get started → Sign-in method** and enable **Google** and **Email/Password**.
-4. **Create the database.** Open **Build → Firestore Database → Create database** and choose **production mode** and a location near you (for example `asia-south1`, Mumbai).
-5. **Set the rules.** In Firestore, open the **Rules** tab, paste in everything from **firestore.rules**, and click **Publish**.
-6. **Email invites (optional).** Open **Extensions** and install **"Trigger Email from Firestore"**.
-   - Collection: `mail`
-   - SMTP: for Gmail use `smtps://YOUR_GMAIL%40gmail.com@smtp.gmail.com:465` with a Gmail **App Password** (Google Account → Security → App passwords).
-   - The extension needs the Blaze (pay-as-you-go) plan, but small use stays free.
-   - Without it, the game still records the invite and shows a "Send from your email app" link. Code, link and WhatsApp invites work on the free plan.
-7. **Put it online** (needs Node.js from https://nodejs.org). In a terminal opened inside this folder, run:
-   ```
-   npm install -g firebase-tools
-   firebase login
-   firebase use --add        (pick your project)
-   firebase deploy
-   ```
-   You get a link like `https://your-project.web.app`. Share it with friends.
+The `legacy/` directory preserves the older game. The current game engine lives in `packages/engine` and the frontend in `apps/web`.
 
-### Or host on GitHub Pages (free)
-1. On github.com, create a **new public repository**, for example `raju-rani`.
-2. Click **Add file → Upload files** and drag in `index.html`, `app.js` and `firebase-config.js`. Click **Commit changes**.
-3. Open **Settings → Pages**. Under Source, choose **Deploy from a branch → main → / (root)** and click **Save**.
-4. After a minute the game is live at `https://YOUR-USERNAME.github.io/raju-rani/`.
-5. **Important:** in Firebase, go to **Authentication → Settings → Authorized domains → Add domain** and add `YOUR-USERNAME.github.io`. Without this, sign-in fails.
-6. Firestore rules still have to be pasted in the Firebase console (Firestore → Rules → Publish), because GitHub can't do that part.
+## SEO
 
-> Testing on your own PC: run `firebase serve` and open http://localhost:5000.
-> Opening index.html by double-clicking **won't work**, because Firebase sign-in needs a web address.
-
-## How a game runs
-1. One player clicks **Create Room**. That player is the **host** (dealer).
-2. The others join with the code, the invite link, or an email invite. You need **4 or 5 players**.
-3. The host picks the number of rounds and presses **Start**.
-4. Every round, each player taps a chit. Raju and Police are revealed, then the Police taps a suspect.
-5. Right guess: Police keeps 100. Wrong guess: Police and Chor swap points.
-6. After the last round, everyone's record and game history are updated automatically.
-
-Points: Raju 1000 · Rani 900 · Mantri 800 (5 players only) · Police 100 · Chor 0
-
-## Good to know
-- Players only ever see their own chit. The host's device does the shuffling, so a host who opens the Firebase console could look at the chits. That's fine for friends. A cheat-proof version would move the dealing into a Cloud Function.
-- If someone refreshes or closes the page, they can return using **"Go back to room"** on the home screen.
-- The host's device runs the game, so the host should keep the page open until the game ends.
+Submit `https://kothakula-sagar.github.io/raju-rani/sitemap.xml` to Google Search Console using a verified URL-prefix property. The project robots.txt is available in the repository path, but crawler-wide robots rules are controlled by the GitHub Pages origin root. The game is linked from the indexable landing page; live gameplay URLs are marked noindex to avoid indexing room invites.

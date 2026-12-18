@@ -68,7 +68,7 @@ export function PlayingCard({ role, flipped, taken, owner, width = 88, onClick, 
   return (
     <button
       className={`card ${flipped ? "flipped" : ""} ${taken ? "taken" : ""} ${width < 80 ? "small" : ""}`}
-      style={{ width, height: h }}
+      style={{ width, maxWidth: "100%", height: "auto", aspectRatio: `${width} / ${h}` }}
       onClick={onClick ? () => { buzz(); onClick(); } : undefined}
       disabled={!onClick}
       aria-label={label}
@@ -107,7 +107,7 @@ export function rolePointsText(role: RoleId, d: (typeof DICTS)["en"]): string {
 
 export function TimerRing({ total, left }: { total: number; left: number }) {
   const { d, f } = useT();
-  const r = 16, c = 2 * Math.PI * r, frac = Math.max(0, left) / total;
+  const r = 16, c = 2 * Math.PI * r, frac = Math.min(1, Math.max(0, left) / Math.max(1, total));
   return (
     <div className={`timer ${left <= 5 ? "low" : ""}`} role="timer" aria-live="off" aria-label={f(d.timeLeft, { n: left })}>
       <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">

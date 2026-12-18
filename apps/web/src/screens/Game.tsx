@@ -7,7 +7,7 @@ import {
 } from "@rrm/engine";
 import { TopBar, PlayingCard, Avatar, TimerRing, useT } from "../ui";
 import { Seats, PickGrid, MyCard, Announcement, ChainHeader, GuessPanel, EventFlash, RoundEnd, useNames, type ChainEvent, type TPlayer } from "../game/Table";
-import { sfx, buzz } from "../sound";
+import { sfx, buzz, useCountdownSound } from "../sound";
 import { describeGuess } from "../game/describe";
 import { useStore } from "../store";
 
@@ -23,7 +23,7 @@ export interface GameConfig {
 type Phase = "intro" | "shuffle" | "pick" | "handoff" | "localPick" | "localCard" | "allPicked" | "reveal" | "announce" | "chain" | "flash" | "roundEnd";
 
 const PICK_SECONDS = 15;
-const NEXT_SECONDS = 5;
+const NEXT_SECONDS = 4;
 const ANNOUNCE_MS = 3000;
 const FLASH_MS = 2300;
 
@@ -94,7 +94,7 @@ export function Game({ config, onExit, onFinish }: { config: GameConfig; onExit:
     const newList = [...list, acc];
     refs.current = { ...refs.current, rs: next, accused: newList, events: evs };
     setRs(next); setAccused(newList); setEvents(evs); setSel(acc);
-    if (evs[0].kind === "found") sfx.success(); else sfx.fail();
+    if (evs[0].kind === "found") sfx.success(); else { sfx.fail(); sfx.swipe(.25); }
     buzz(evs[0].kind === "found" ? 25 : 60);
     setPhase("flash");
   }
@@ -166,10 +166,8 @@ export function Game({ config, onExit, onFinish }: { config: GameConfig; onExit:
     return () => clearInterval(t);
   }, [phase]);
 
-  const lastTick = useRef(-1);
-  useEffect(() => {
-    if (["pick", "localPick", "chain"].includes(phase) && left <= 5 && left > 0 && left !== lastTick.current) { lastTick.current = left; sfx.tick(); }
-  }, [left, phase]);
+  useCountdownSound(["pick", "localPick", "chain", "roundEnd"].includes(phase), left, `${phase}-${deadline}`, phase === "roundEnd");
+  useEffect(() => { window.scrollTo(0, 0); }, [phase, round]);
 
   // deadlines
   useEffect(() => {
@@ -240,10 +238,10 @@ export function Game({ config, onExit, onFinish }: { config: GameConfig; onExit:
   } else if (phase === "shuffle") {
     body = (
       <div className="center" style={{ display: "flex", flexDirection: "column", gap: 20, paddingTop: 40 }}>
-        <div style={{ position: "relative", height: 170, width: "100%" }}>
+        <div className="shuffle-stage">
           {Array.from({ length: n }, (_, i) => (
             <motion.div key={i} style={{ position: "absolute", left: "50%", top: 0, marginLeft: -40 }}
-              animate={fast ? {} : { x: [0, (i - (n - 1) / 2) * 46, -(i - (n - 1) / 2) * 30, 0], rotate: [0, (i - 3) * 9, -(i - 3) * 6, 0] }}
+              animate={fast ? {} : { x: [0, (i - (n - 1) / 2) * 32, -(i - (n - 1) / 2) * 25, 0], rotate: [0, (i - 3) * 9, -(i - 3) * 6, 0] }}
               transition={{ duration: 1.4, ease: "easeInOut" }}>
               <PlayingCard width={80} />
             </motion.div>
@@ -336,11 +334,11 @@ export function Game({ config, onExit, onFinish }: { config: GameConfig; onExit:
   } else if (phase === "flash" && rs) {
     body = (
       <>
-        {events.map((ev, i) => (
+        <div className={`event-grid ${events.length > 1 ? "multiple" : ""}`}>{events.map((ev, i) => (
           <motion.div key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * (fast ? .3 : 1.2) }}>
             <EventFlash ev={ev} label={label} meId={meId} />
           </motion.div>
-        ))}
+        ))}</div>
         <Seats players={P} meId={meId} revealed={revealed} myRole={myRole} totals={match.totals} />
       </>
     );

@@ -11,7 +11,7 @@ import { Seats, PickGrid, MyCard, Announcement, ChainHeader, GuessPanel, EventFl
 import { CharacterArt } from "../characters";
 import { Winner } from "../screens/Winner";
 import { AVATAR_COLORS, useStore } from "../store";
-import { sfx, buzz } from "../sound";
+import { sfx, buzz, useCountdownSound } from "../sound";
 
 const LAST_ROOM = "rrm.lastRoom";
 const roomRef = (c: string) => doc(db, "rooms", c);
@@ -140,7 +140,7 @@ function OnlineHome({ onExit, busy, err, onCreate, onJoin, onRejoin }: {
   return (
     <div className="screen">
       <TopBar title={d.online} onBack={onExit} />
-      <div className="row frame" style={{ padding: 12 }}>
+      <div className="row frame account-row" style={{ padding: 12 }}>
         <PAvatar p={meP} />
         <div className="grow"><b>{user.displayName}</b><div className="muted">{user.email}</div></div>
         <button className="btn ghost small" onClick={() => signOut()}>{d.signOut}</button>
@@ -254,10 +254,17 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
     if (room.phase === "pick") { sfx.shuffle(); setSel(null); }
     if (room.phase === "announce") sfx.flip();
     if (room.phase === "chain") { setSel(null); if (room.finder === uid) buzz(40); }
-    if (room.phase === "flash") { if (room.events[0]?.kind === "found") sfx.success(); else sfx.fail(); }
-    if (room.phase === "done") sfx.victory();
+    if (room.phase === "flash") { if (room.events[0]?.kind === "found") sfx.success(); else { sfx.fail(); sfx.swipe(.25); } }
   }, [room, uid]);
-  useEffect(() => { if (room?.phase === "announce" && room.deadline - now < 3000 && room.deadline - now > 2700) sfx.announce(); }, [room, now]);
+  const announcementKey = useRef("");
+  useEffect(() => {
+    if (!room || room.phase !== "announce" || room.deadline - now > 3000 || room.deadline <= now) return;
+    const key = `${room.code}-${room.round}-${room.deadline}`;
+    if (announcementKey.current !== key) { announcementKey.current = key; sfx.announce(); }
+  }, [room, now]);
+  const left = room ? Math.ceil((room.deadline - now) / 1000) : 0;
+  useCountdownSound(!!room && ["pick", "chain", "roundEnd"].includes(room.phase), left, `${room?.phase}-${room?.deadline}`, room?.phase === "roundEnd");
+  useEffect(() => { window.scrollTo(0, 0); }, [room?.phase, room?.round, room?.guessNo]);
 
   if (missing) return (
     <div className="screen center"><p className="on-bg-muted">{d.noRoom}</p><button className="btn" onClick={onLeave}>{d.back}</button></div>
@@ -266,7 +273,6 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
 
   const players: TPlayer[] = room.players.map((p) => ({ id: p.uid, name: p.name, photo: p.photo || undefined, color: p.color, online: online.includes(p.uid) }));
   const { label, by } = useNamesPlain(players, uid, d.you);
-  const left = Math.ceil((room.deadline - now) / 1000);
   const n = room.players.length;
 
   async function leave() {
@@ -313,7 +319,7 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
           <h3>{f(d.playersCount, { n })}</h3>
           <div style={{ display: "grid", gap: 8 }}>
             {players.map((p) => (
-              <div key={p.id} className="row" style={{ minHeight: 48, borderBottom: "1px solid #dcc38e", paddingBottom: 6 }}>
+              <div key={p.id} className="row lobby-player" style={{ minHeight: 48, borderBottom: "1px solid #dcc38e", paddingBottom: 6 }}>
                 <span style={{ position: "relative" }}><PAvatar p={p} /><span className={`dot ${p.online ? "on" : ""}`} /></span>
                 <span className="grow" style={{ fontWeight: 600 }}>{p.name}{p.id === uid ? ` (${d.you})` : ""}</span>
                 {p.id === room.hostUid && <span className="soon" style={{ color: "var(--maroon)" }}>{d.host}</span>}
@@ -422,7 +428,7 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
   } else if (room.phase === "flash") {
     body = (
       <>
-        {room.events.map((ev, i) => <EventFlash key={`${room.guessNo}-${i}`} ev={ev} label={label} meId={uid} />)}
+        <div className={`event-grid ${room.events.length > 1 ? "multiple" : ""}`}>{room.events.map((ev, i) => <EventFlash key={`${room.guessNo}-${i}`} ev={ev} label={label} meId={uid} />)}</div>
         <Seats players={players} meId={uid} revealed={room.revealed} myRole={myRole} totals={room.totals} hostId={room.hostUid} showOnline />
       </>
     );

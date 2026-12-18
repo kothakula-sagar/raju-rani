@@ -131,12 +131,22 @@ export async function hostTick(room: Room): Promise<void> {
 
 export async function advance(room: Room) {
   if (room.phase !== "roundEnd") return;
-  if (room.round >= room.settings.rounds) {
-    const top = Math.max(...room.playerUids.map((u) => room.totals[u] ?? 0));
-    await updateDoc(roomRef(room.code), { status: "finished", phase: "done", winners: room.playerUids.filter((u) => (room.totals[u] ?? 0) === top) });
-  } else {
-    await newRound(room.code, room.round + 1, room.players.length);
-  }
+  // The host's manual Next action and automatic deadline can fire together.
+  // Read the current round inside a transaction so only one new deal is committed.
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(roomRef(room.code));
+    if (!snap.exists()) return;
+    const r = snap.data() as Room;
+    if (r.phase !== "roundEnd" || r.round !== room.round || r.hostUid !== room.hostUid || r.status !== "playing") return;
+    if (r.round >= r.settings.rounds) {
+      const top = Math.max(...r.playerUids.map((u) => r.totals[u] ?? 0));
+      tx.update(roomRef(r.code), { status: "finished", phase: "done", winners: r.playerUids.filter((u) => (r.totals[u] ?? 0) === top) });
+    } else {
+      const round = r.round + 1, d = newDeal(r.players.length);
+      tx.set(dealRef(r.code), { round, cards: d.cards, initial: null, accused: [] } satisfies PrivateDeal);
+      tx.update(roomRef(r.code), { round, phase: "pick", picks: {}, deadline: serverNow() + PICK_MS, revealed: {}, finder: null, target: null, guessNo: 0, guessReq: null, events: [] });
+    }
+  });
 }
 
 /** Host: reset a finished room so the same friends can play again. */

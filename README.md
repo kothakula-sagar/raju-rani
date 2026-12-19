@@ -20,6 +20,15 @@ A mobile-first Indian role-guessing chit game for four to seven players, with En
 
 Role points: Raju 1000 · Rani 900 · Mantri 800 · Senapathi 700 · Vidushakudu 600 · Police 500 · Donga 0.
 
+## Version 0.4 — room communication
+
+- Room chat with live updates, last 80 messages, unread counter, sender names and timestamps.
+- Group WebRTC audio call for the 4–7 player room. Join to listen; explicitly enable the microphone (echo cancellation) to talk. Incoming audio can be muted independently.
+- Voice and chat controls stay available across lobby, rounds and results; closing the drawer does not end the call.
+- Microphone tracks and peer connections stop when a player hangs up or exits the room. Audio is not recorded or stored by the game.
+- **Required activation:** publish the updated [Firestore rules](firebase/firestore.rules) to project `raju-rani-police`. Deploying GitHub Pages alone does not change Firestore rules.
+- Direct audio uses a public STUN server and does not include a TURN relay. Restrictive mobile networks, VPNs or corporate Wi-Fi can prevent connections. Use a TURN service for guaranteed relay coverage. Firebase Spark quotas still apply. Text messages are stored in Firestore and are not end-to-end encrypted.
+
 ## Version 0.3 — mobile and audio update
 
 - Responsive, centered reveal cards, paired final-role outcomes, compact score tables and full-width controls.

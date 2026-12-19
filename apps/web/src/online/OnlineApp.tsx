@@ -9,6 +9,7 @@ import { hostTick, startGame, advance, backToLobby, claimHost } from "./host";
 import { TopBar, Seg, useT, TimerRing } from "../ui";
 import { Seats, PickGrid, MyCard, Announcement, ChainHeader, GuessPanel, EventFlash, RoundEnd, PAvatar, type TPlayer } from "../game/Table";
 import { CharacterArt } from "../characters";
+import { RoomComms } from "./RoomComms";
 import { Winner } from "../screens/Winner";
 import { AVATAR_COLORS, useStore } from "../store";
 import { sfx, buzz, useCountdownSound } from "../sound";
@@ -266,7 +267,7 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
   useCountdownSound(!!room && ["pick", "chain", "roundEnd"].includes(room.phase), left, `${room?.phase}-${room?.deadline}`, room?.phase === "roundEnd");
   useEffect(() => { window.scrollTo(0, 0); }, [room?.phase, room?.round, room?.guessNo]);
 
-  if (missing) return (
+  if (missing || (room && !room.playerUids.includes(uid))) return (
     <div className="screen center"><p className="on-bg-muted">{d.noRoom}</p><button className="btn" onClick={onLeave}>{d.back}</button></div>
   );
   if (!room) return <div className="screen center"><p className="on-bg-muted">{d.connecting}</p></div>;
@@ -274,6 +275,12 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
   const players: TPlayer[] = room.players.map((p) => ({ id: p.uid, name: p.name, photo: p.photo || undefined, color: p.color, online: online.includes(p.uid) }));
   const { label, by } = useNamesPlain(players, uid, d.you);
   const n = room.players.length;
+  const withComms = (view: React.ReactNode) => (
+    <div className="room-with-comms">
+      <RoomComms key={`${code}:${uid}`} code={code} uid={uid} players={players} createdAt={room.createdAt?.toMillis?.() ?? 0}/>
+      {view}
+    </div>
+  );
 
   async function leave() {
     if (room!.status === "lobby") {
@@ -302,7 +309,7 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
       const ps = r.players.filter((p) => p.uid !== u);
       tx.update(roomRef(code), { players: ps, playerUids: ps.map((p) => p.uid) });
     }).catch(() => {});
-    return (
+    return withComms(
       <div className="screen">
         <TopBar title={d.lobby} onBack={() => void leave()} />
         <div className="frame" style={{ textAlign: "center" }}>
@@ -359,7 +366,7 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
 
   /* ----- finished ----- */
   if (room.status === "finished") {
-    return (
+    return withComms(
       <>
         <Winner summary={{ players, meId: uid, totals: room.totals, history: room.history }}
           onRecord={(score, won) => recordGame(uid, code, room, score, won)}
@@ -441,7 +448,7 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
     );
   }
 
-  return (
+  return withComms(
     <div className="screen">
       <TopBar title={f(d.round, { r: room.round, n: room.settings.rounds })} onBack={() => setConfirmLeave(true)} />
       {confirmLeave && (

@@ -92,6 +92,7 @@ export interface Room {
   history: RoundRec[];
   winners?: string[];
   startedAt?: number;
+  createdAt?: { toMillis: () => number };
   seen?: Record<string, { toMillis: () => number } | null>;
 }
 

@@ -4,7 +4,7 @@ import { store, useStore, type ThemeId } from "../store";
 import { sfx } from "../sound";
 import { LangPicker } from "./Menus";
 
-export const APP_VERSION = "0.3.0";
+export const APP_VERSION = "0.4.0";
 
 function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   const { d } = useT();

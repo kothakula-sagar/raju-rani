@@ -53,6 +53,12 @@ The Pages site serves the repository root on the main branch. The compiled game 
 
 Tests: Vitest covers scoring, chain behavior and simulated online games. The mobile layout fixture under `apps/web/tests/ui-preview.html` can be checked with `tests/e2e/responsive.py` (install Python Playwright and Chromium, run Vite on port 8813, serve the repository root under /raju-rani/ on port 8812, or override FIXTURE_URL and LANDING_URL). Test fixtures are not included in the public game build.
 
+## Five-minute online lobby lifetime (v0.5.0)
+
+Each new room has five minutes from its Firestore server creation timestamp to start. All players see the countdown. At zero, the expiration screen replaces the lobby and its chat/call controls. Expired invite links open the same screen; create a new room to play. A finished game's host may choose Play Again to open a fresh five-minute lobby. Started games do not expire during play.
+
+Publish the updated `firebase/firestore.rules` for server-authoritative enforcement (including rejecting old clients' attempts to join or start expired rooms). No Cloud Function or paid scheduler is required; expiration is logical and does not delete Firestore documents or chat history. Older rooms with only `createdAt` use that timestamp.
+
 ## Firebase setup and limitations
 
 1. Enable Google authentication in Firebase and authorize `kothakula-sagar.github.io`.

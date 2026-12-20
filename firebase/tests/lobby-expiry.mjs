@@ -1,0 +1,31 @@
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { doc, setDoc, updateDoc, getDoc, serverTimestamp, Timestamp, writeBatch } from 'firebase/firestore';
+import { readFileSync } from 'node:fs';
+const e = await initializeTestEnvironment({projectId:'demo-raju-rani',firestore:{host:'127.0.0.1',port:8809,rules:readFileSync(new URL('../firestore.rules', import.meta.url),'utf8')}});
+const host=e.authenticatedContext('host').firestore(), guest=e.authenticatedContext('guest').firestore();
+const ref=(db,code)=>doc(db,'rooms',code);
+const seed=(code,data)=>e.withSecurityRulesDisabled(ctx=>setDoc(ref(ctx.firestore(),code),data));
+const team=['host','p2','p3','p4'];
+const now=Date.now();
+const lobby={hostUid:'host',status:'lobby',phase:'lobby',playerUids:team,players:team.map(uid=>({uid})),createdAt:Timestamp.fromMillis(now-1000),lobbyOpenedAt:Timestamp.fromMillis(now-1000)};
+try{
+  await assertSucceeds(setDoc(ref(host,'NEW123'),{hostUid:'host',status:'lobby',phase:'lobby',playerUids:['host'],players:[{uid:'host'}],createdAt:serverTimestamp(),lobbyOpenedAt:serverTimestamp()}));
+  await assertFails(setDoc(ref(host,'FAKE01'),{hostUid:'host',status:'lobby',phase:'lobby',playerUids:['host'],createdAt:Timestamp.fromMillis(now+600000),lobbyOpenedAt:Timestamp.fromMillis(now+600000)}));
+  await seed('FRESH1',lobby);
+  await assertSucceeds(updateDoc(ref(guest,'FRESH1'),{playerUids:[...team,'guest'],players:[...lobby.players,{uid:'guest'}]}));
+  await assertFails(updateDoc(ref(host,'FRESH1'),{lobbyOpenedAt:serverTimestamp()}));
+  const b=writeBatch(host); b.set(doc(host,'rooms','FRESH1','private','deal'),{round:1}); b.update(ref(host,'FRESH1'),{status:'playing',phase:'pick',round:1}); await assertSucceeds(b.commit());
+  await seed('EXPR01',{...lobby,createdAt:Timestamp.fromMillis(now-301000),lobbyOpenedAt:Timestamp.fromMillis(now-301000)});
+  await assertSucceeds(getDoc(ref(guest,'EXPR01')));
+  await assertFails(updateDoc(ref(guest,'EXPR01'),{playerUids:[...team,'guest'],players:[...lobby.players,{uid:'guest'}]}));
+  await assertFails(updateDoc(ref(host,'EXPR01'),{status:'playing',phase:'pick',round:1}));
+  await assertFails(updateDoc(ref(host,'EXPR01'),{lobbyOpenedAt:serverTimestamp()}));
+  await assertFails(setDoc(doc(host,'rooms','EXPR01','chat','m1'),{uid:'host',text:'Hello',at:serverTimestamp()}));
+  await seed('PLAY01',{...lobby,status:'playing',phase:'pick',createdAt:Timestamp.fromMillis(now-600000),lobbyOpenedAt:Timestamp.fromMillis(now-600000)});
+  await assertSucceeds(updateDoc(ref(host,'PLAY01'),{phase:'announce'}));
+  await assertFails(updateDoc(ref(host,'PLAY01'),{status:'lobby',phase:'lobby',lobbyOpenedAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(ref(host,'PLAY01'),{status:'finished',phase:'done'}));
+  await assertSucceeds(updateDoc(ref(host,'PLAY01'),{status:'lobby',phase:'lobby',lobbyOpenedAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(ref(host,'PLAY01'),{status:'playing',phase:'pick'}));
+  console.log('PASS rules: server timestamp creation, joins, expired joins/starts/chat denied, tampering denied, atomic deals, active play, rematch');
+}finally{await e.cleanup()}

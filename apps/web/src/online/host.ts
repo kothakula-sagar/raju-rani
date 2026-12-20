@@ -1,11 +1,12 @@
 // Host duties for an online room (free Firebase plan: the host's device deals and referees).
 // Every function re-checks the room state, so running it twice is harmless.
-import { doc, getDoc, runTransaction, setDoc, updateDoc, writeBatch } from "firebase/firestore";
+import { doc, getDoc, runTransaction, updateDoc, writeBatch, serverTimestamp } from "firebase/firestore";
 import {
   newDeal, autoAssign, assignmentOf, startRound, makeGuess, finderOf, targetOf, eligible, roundPoints,
-  holderOf, botGuess, rolesFor, type Deal, type RoundState, type Assignment,
+  holderOf, botGuess, type Deal, type RoundState, type Assignment,
 } from "@rrm/engine";
 import { describeGuess } from "../game/describe";
+import { lobbyExpired } from "./lobbyExpiry";
 import { db, serverNow, type Room, type PrivateDeal, type RoundRec, PICK_MS, ANNOUNCE_MS, FLASH_MS, NEXT_MS } from "./fb";
 
 const roomRef = (code: string) => doc(db, "rooms", code);
@@ -18,22 +19,26 @@ function stateOf(p: PrivateDeal): RoundState {
   return s;
 }
 
-export async function startGame(room: Room) {
-  const n = room.players.length;
-  rolesFor(n);
-  const totals: Record<string, number> = {};
-  room.playerUids.forEach((u) => (totals[u] = 0));
-  await updateDoc(roomRef(room.code), { status: "playing", totals, history: [], winners: [], startedAt: serverNow() });
-  await newRound(room.code, 1, n);
-}
-
-export async function newRound(code: string, round: number, n: number) {
-  const d = newDeal(n);
-  const priv: PrivateDeal = { round, cards: d.cards, initial: null, accused: [] };
-  await setDoc(dealRef(code), priv);
-  await updateDoc(roomRef(code), {
-    round, phase: "pick", picks: {}, deadline: serverNow() + PICK_MS, revealed: {}, finder: null, target: null,
-    guessNo: 0, guessReq: null, events: [],
+export async function startGame(room: Room): Promise<"started" | "expired" | "changed"> {
+  // Re-read the lobby and deal the first round in one atomic transaction.
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(roomRef(room.code));
+    if (!snap.exists()) return "changed";
+    const r = snap.data() as Room;
+    if (r.status !== "lobby" || r.hostUid !== room.hostUid) return "changed";
+    const now = serverNow();
+    if (lobbyExpired(r, now)) return "expired";
+    const n = r.players.length;
+    if (n < 4 || n > 7) return "changed";
+    const deal = newDeal(n);
+    const totals = Object.fromEntries(r.playerUids.map(u => [u, 0]));
+    tx.set(dealRef(r.code), { round: 1, cards: deal.cards, initial: null, accused: [] } satisfies PrivateDeal);
+    tx.update(roomRef(r.code), {
+      status: "playing", totals, history: [], winners: [], startedAt: now,
+      round: 1, phase: "pick", picks: {}, deadline: now + PICK_MS, revealed: {},
+      finder: null, target: null, guessNo: 0, guessReq: null, events: [],
+    });
+    return "started";
   });
 }
 
@@ -151,9 +156,13 @@ export async function advance(room: Room) {
 
 /** Host: reset a finished room so the same friends can play again. */
 export async function backToLobby(code: string) {
-  await updateDoc(roomRef(code), {
-    status: "lobby", phase: "lobby", round: 0, picks: {}, revealed: {}, finder: null, target: null, guessNo: 0,
-    guessReq: null, events: [], totals: {}, history: [], winners: [],
+  await runTransaction(db, async tx => {
+    const snap = await tx.get(roomRef(code));
+    if (!snap.exists() || (snap.data() as Room).status !== "finished") return;
+    tx.update(roomRef(code), {
+      status: "lobby", phase: "lobby", lobbyOpenedAt: serverTimestamp(), round: 0, picks: {}, revealed: {}, finder: null, target: null, guessNo: 0,
+      guessReq: null, events: [], totals: {}, history: [], winners: [],
+    });
   });
 }
 
@@ -161,7 +170,7 @@ export async function backToLobby(code: string) {
 export async function claimHost(code: string, me: string, onlineUids: string[]) {
   await runTransaction(db, async (tx) => {
     const r = (await tx.get(roomRef(code))).data() as Room;
-    if (!r || onlineUids.includes(r.hostUid)) return;
+    if (!r || lobbyExpired(r, serverNow()) || onlineUids.includes(r.hostUid)) return;
     const next = r.playerUids.find((u) => onlineUids.includes(u));
     if (next !== me) return;
     tx.update(roomRef(code), { hostUid: me });

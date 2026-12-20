@@ -8,6 +8,15 @@ service cloud.firestore {
     function isHost(code) { return signedIn() && roomData(code).hostUid == request.auth.uid; }
     function isMember(code) { return signedIn() && request.auth.uid in roomData(code).playerUids; }
 
+    // Derive the expiration from the server timestamp, even if all clients leave.
+    // Older rooms fall back to their original createdAt timestamp.
+    function lobbyOpened(data) { return data.get('lobbyOpenedAt', data.get('createdAt', null)); }
+    function lobbyOpen(data) {
+      return lobbyOpened(data) is timestamp
+        && request.time < lobbyOpened(data) + duration.value(5, 'm');
+    }
+    function roomLive(code) { return roomData(code).status != 'lobby' || lobbyOpen(roomData(code)); }
+
     // Player profiles and saved online games (each player writes only their own)
     match /users/{uid} {
       allow read: if signedIn();
@@ -23,9 +32,27 @@ service cloud.firestore {
       allow list: if false;
       allow create: if signedIn()
         && request.resource.data.hostUid == request.auth.uid
-        && request.resource.data.playerUids == [request.auth.uid];
+        && request.resource.data.playerUids == [request.auth.uid]
+        && request.resource.data.status == 'lobby'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.lobbyOpenedAt == request.time;
       // members can update; anyone signed in can add themselves while the room is in the lobby (max 7)
-      allow update: if signedIn() && (
+      allow update: if signedIn()
+        && (resource.data.status != 'lobby' || lobbyOpen(resource.data))
+        && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null)
+        && (
+          // Only a finished game's host may open a fresh five-minute window.
+          (resource.data.status == 'finished' && request.resource.data.status == 'lobby'
+            && request.auth.uid == resource.data.hostUid
+            && request.resource.data.lobbyOpenedAt == request.time)
+          || (request.resource.data.get('lobbyOpenedAt', null) == resource.data.get('lobbyOpenedAt', null)
+            && !(resource.data.status != 'lobby' && request.resource.data.status == 'lobby'))
+        )
+        && (resource.data.status != 'lobby' || request.resource.data.status == 'lobby'
+          || (request.auth.uid == resource.data.hostUid && request.resource.data.status == 'playing'
+            && request.resource.data.phase == 'pick'
+            && resource.data.playerUids.size() >= 4 && resource.data.playerUids.size() <= 7))
+        && (
         request.auth.uid in resource.data.playerUids ||
         (resource.data.status == 'lobby'
           && request.resource.data.playerUids.size() <= 7
@@ -39,7 +66,7 @@ service cloud.firestore {
       // Chat never enters the broadly readable room document.
       match /chat/{messageId} {
         allow get, list: if isMember(code);
-        allow create: if isMember(code)
+        allow create: if isMember(code) && roomLive(code)
           && request.resource.data.keys().hasOnly(['uid', 'text', 'at'])
           && request.resource.data.keys().hasAll(['uid', 'text', 'at'])
           && request.resource.data.uid == request.auth.uid
@@ -53,7 +80,7 @@ service cloud.firestore {
       // One opt-in voice session per room member; audio stays peer to peer.
       match /voiceMembers/{uid} {
         allow get, list: if isMember(code);
-        allow create, update: if isMember(code) && request.auth.uid == uid
+        allow create, update: if isMember(code) && roomLive(code) && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['session', 'muted', 'seen'])
           && request.resource.data.keys().hasAll(['session', 'muted', 'seen'])
           && request.resource.data.session is string
@@ -84,8 +111,8 @@ service cloud.firestore {
         }
         allow get: if participant();
         allow list: if false;
-        allow create: if participant() && request.auth.uid == a && validSignal() && request.resource.data.answer == '';
-        allow update: if participant() && validSignal() && (
+        allow create: if participant() && roomLive(code) && request.auth.uid == a && validSignal() && request.resource.data.answer == '';
+        allow update: if participant() && roomLive(code) && validSignal() && (
           (request.auth.uid == a && request.resource.data.answer == '') ||
           (request.auth.uid == b && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer', 'at'])
             && request.resource.data.answer.size() > 0)

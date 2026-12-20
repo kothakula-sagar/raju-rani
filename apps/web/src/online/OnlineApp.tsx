@@ -10,6 +10,8 @@ import { TopBar, Seg, useT, TimerRing } from "../ui";
 import { Seats, PickGrid, MyCard, Announcement, ChainHeader, GuessPanel, EventFlash, RoundEnd, PAvatar, type TPlayer } from "../game/Table";
 import { CharacterArt } from "../characters";
 import { RoomComms } from "./RoomComms";
+import { LobbyCountdown, LobbyExpiredScreen } from "./LobbyExpiry";
+import { lobbyExpired, lobbySeconds } from "./lobbyExpiry";
 import { Winner } from "../screens/Winner";
 import { AVATAR_COLORS, useStore } from "../store";
 import { sfx, buzz, useCountdownSound } from "../sound";
@@ -31,6 +33,7 @@ export default function OnlineApp({ onExit, initialCode }: { onExit: () => void;
   const { d, f } = useT();
   const { user, ready } = useUser();
   const [code, setCode] = useState<string | null>(null);
+  const [expiredCode, setExpiredCode] = useState<string | null>(null);
   const [pendingJoin, setPendingJoin] = useState<string | null>(initialCode ?? null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -61,7 +64,7 @@ export default function OnlineApp({ onExit, initialCode }: { onExit: () => void;
         settings: { rounds: 10, guessSeconds: 20 }, round: 0, phase: "lobby", picks: {}, deadline: 0, revealed: {},
         finder: null, target: null, guessNo: 0, guessReq: null, events: [], totals: {}, history: [],
       };
-      await setDoc(roomRef(c), { ...room, createdAt: serverTimestamp() });
+      await setDoc(roomRef(c), { ...room, createdAt: serverTimestamp(), lobbyOpenedAt: serverTimestamp() });
       enter(c);
     } catch (e) { setErr(String((e as Error).message ?? e)); }
     setBusy(false);
@@ -73,23 +76,30 @@ export default function OnlineApp({ onExit, initialCode }: { onExit: () => void;
     if (!/^[A-Z0-9]{6}$/.test(c)) { setErr(d.badCode); return; }
     setBusy(true);
     try {
-      await runTransaction(db, async (tx) => {
+      const result = await runTransaction(db, async (tx) => {
         const s = await tx.get(roomRef(c));
         if (!s.exists()) throw new Error(d.noRoom);
         const r = s.data() as Room;
+        if (lobbyExpired(r, serverNow())) return "expired";
         if (r.playerUids.includes(user!.uid)) return;
         if (r.status !== "lobby") throw new Error(d.roomStarted);
         if (r.players.length >= 7) throw new Error(d.roomFull);
         tx.update(roomRef(c), { players: [...r.players, me()], playerUids: [...r.playerUids, user!.uid] });
       });
-      enter(c);
-    } catch (e) { setErr((e as Error).message); }
+      if (result === "expired") setExpiredCode(c);
+      else enter(c);
+    } catch (e) {
+      // A join can reach Firestore just as the server-side window closes.
+      const snap = await getDoc(roomRef(c)).catch(() => null);
+      if (snap?.exists() && lobbyExpired(snap.data() as Room, serverNow())) setExpiredCode(c);
+      else setErr((e as Error).message);
+    }
     setBusy(false);
   }
 
   function enter(c: string) {
     try { localStorage.setItem(LAST_ROOM, c); } catch { /* ignore */ }
-    setCode(c);
+    setExpiredCode(null); setCode(c);
   }
 
   if (!ready) return <div className="screen center"><p className="on-bg-muted">{d.connecting}</p></div>;
@@ -111,7 +121,9 @@ export default function OnlineApp({ onExit, initialCode }: { onExit: () => void;
     );
   }
 
-  if (code) return <RoomScreen code={code} uid={user.uid} onLeave={() => { try { localStorage.removeItem(LAST_ROOM); } catch { /* */ } setCode(null); }} />;
+  const backOnline = () => { try { localStorage.removeItem(LAST_ROOM); } catch { /* */ } setCode(null); setExpiredCode(null); setErr(""); };
+  if (code) return <RoomScreen key={code} code={code} uid={user.uid} onLeave={backOnline} onCreate={() => void create()} creating={busy} createError={err} />;
+  if (expiredCode) return <LobbyExpiredScreen code={expiredCode} onCreate={() => void create()} onBack={backOnline} busy={busy} error={err} />;
 
   return <OnlineHome onExit={onExit} busy={busy} err={err} onCreate={create} onJoin={join} onRejoin={enter} />;
 }
@@ -132,7 +144,7 @@ function OnlineHome({ onExit, busy, err, onCreate, onJoin, onRejoin }: {
     const lr = (() => { try { return localStorage.getItem(LAST_ROOM); } catch { return null; } })();
     if (lr) getDoc(roomRef(lr)).then((s) => {
       const r = s.data() as Room | undefined;
-      if (r && r.status !== "finished" && r.playerUids.includes(user.uid)) setLast(lr);
+      if (r && r.status !== "finished" && !lobbyExpired(r, serverNow()) && r.playerUids.includes(user.uid)) setLast(lr);
     }).catch(() => {});
   }, [user]);
 
@@ -176,7 +188,7 @@ function OnlineHome({ onExit, busy, err, onCreate, onJoin, onRejoin }: {
 
 /* ================= a room ================= */
 
-function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave: () => void }) {
+function RoomScreen({ code, uid, onLeave, onCreate, creating, createError }: { code: string; uid: string; onLeave: () => void; onCreate: () => void; creating: boolean; createError: string }) {
   const { d, f } = useT();
   const { settings } = useStore();
   const [room, setRoom] = useState<Room | null>(null);
@@ -187,6 +199,9 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
   const [sel, setSel] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
+  const expired = room !== null && lobbyExpired(room, now);
 
   // live data
   useEffect(() => onSnapshot(roomRef(code), { includeMetadataChanges: true }, (s) => {
@@ -203,13 +218,14 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
   useEffect(() => onSnapshot(doc(db, "rooms", code, "hands", uid), (s) => setMyHand(s.exists() ? (s.data() as { round: number; role: RoleId }) : null), () => {}), [code, uid]);
   // heartbeat
   useEffect(() => {
+    if (expired) return;
     const beat = () => { lastBeat.current = Date.now(); updateDoc(roomRef(code), { [`seen.${uid}`]: serverTimestamp() }).catch(() => {}); };
     beat();
     const t = window.setInterval(beat, HEARTBEAT_MS);
     const vis = () => { if (document.visibilityState === "visible") beat(); };
     document.addEventListener("visibilitychange", vis);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", vis); };
-  }, [code, uid]);
+  }, [code, uid, expired]);
 
   // clock
   useEffect(() => { const t = window.setInterval(() => setNow(serverNow()), 250); return () => clearInterval(t); }, []);
@@ -224,7 +240,7 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
   const running = useRef(false);
   const roomRefLatest = useRef(room); roomRefLatest.current = room;
   useEffect(() => {
-    if (!isHost) return;
+    if (!isHost || room?.status !== "playing") return;
     const tick = async () => {
       const r = roomRefLatest.current;
       if (!r || running.current) return;
@@ -239,11 +255,11 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
   // host failover (at most one attempt every 5 seconds)
   const lastClaim = useRef(0);
   useEffect(() => {
-    if (!room || isHost || !online.includes(uid) || now - lastClaim.current < 5000) return;
+    if (!room || expired || isHost || !online.includes(uid) || now - lastClaim.current < 5000) return;
     const hostSeen = seenAt(room.hostUid);
     if (hostSeen > 0 && now - hostSeen > ONLINE_WINDOW_MS) { lastClaim.current = now; void claimHost(code, uid, online).catch(() => {}); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [room, isHost, online, now, code, uid]);
+  }, [room, isHost, online, now, code, uid, expired]);
 
   // sounds on phase changes
   const lastPhase = useRef("");
@@ -267,6 +283,7 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
   useCountdownSound(!!room && ["pick", "chain", "roundEnd"].includes(room.phase), left, `${room?.phase}-${room?.deadline}`, room?.phase === "roundEnd");
   useEffect(() => { window.scrollTo(0, 0); }, [room?.phase, room?.round, room?.guessNo]);
 
+  if (expired && room) return <LobbyExpiredScreen code={code} onCreate={onCreate} onBack={onLeave} busy={creating} error={createError}/>;
   if (missing || (room && !room.playerUids.includes(uid))) return (
     <div className="screen center"><p className="on-bg-muted">{d.noRoom}</p><button className="btn" onClick={onLeave}>{d.back}</button></div>
   );
@@ -298,7 +315,7 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
   /* ----- lobby ----- */
   if (room.status === "lobby") {
     const allOnline = room.playerUids.every((u) => online.includes(u));
-    const canStart = isHost && n >= 4 && n <= 7 && allOnline;
+    const canStart = isHost && n >= 4 && n <= 7 && allOnline && !starting && !expired;
     const host = room.players.find((p) => p.uid === room.hostUid);
     const link = inviteLink(code);
     const inviteText = f(d.inviteText, { code });
@@ -312,6 +329,7 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
     return withComms(
       <div className="screen">
         <TopBar title={d.lobby} onBack={() => void leave()} />
+        <LobbyCountdown seconds={lobbySeconds(room, now)}/>
         <div className="frame" style={{ textAlign: "center" }}>
           <span className="field-label">{d.roomCode}</span>
           <div className="room-code" aria-label={`${d.roomCode} ${code.split("").join(" ")}`}>{code}</div>
@@ -357,7 +375,13 @@ function RoomScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave
         <p className="on-bg-muted" style={{ textAlign: "center", margin: 0 }} aria-live="polite">
           {n < 4 ? f(d.needMore, { n: 4 - n }) : !allOnline ? d.waitOnline : isHost ? d.readyToStart : f(d.waitHost, { name: host?.name ?? "" })}
         </p>
-        {isHost && <button className="btn green" disabled={!canStart} onClick={() => { sfx.tap(); void startGame(room); }}>{d.startGame}</button>}
+        {startError && <p className="err" role="alert">{startError}</p>}
+        {isHost && <button className="btn green" disabled={!canStart} onClick={async () => {
+          sfx.tap(); setStarting(true); setStartError("");
+          try { const result = await startGame(room); if (result === "changed") setStartError(d.startFailed); }
+          catch { setStartError(d.startFailed); }
+          finally { setStarting(false); }
+        }}>{d.startGame}</button>}
         <button className="btn ghost" onClick={() => void leave()}>{d.leaveRoom}</button>
         {toast && <div className="toast" role="status">{toast}</div>}
       </div>

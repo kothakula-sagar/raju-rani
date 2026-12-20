@@ -3,7 +3,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const store = new Map<string, Record<string, unknown>>();
-const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
+const ts = (ms: number) => ({ __testMillis: ms, toMillis: () => ms });
+const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x), (_k, v) => v && typeof v === "object" && "__testMillis" in v ? ts(v.__testMillis) : v);
 
 function applyPatch(obj: Record<string, unknown>, patch: Record<string, unknown>) {
   for (const [k, v] of Object.entries(patch)) {
@@ -24,6 +25,7 @@ vi.mock("firebase/firestore", () => {
   };
   return {
     doc: ref,
+    serverTimestamp: () => ts(Date.now()),
     getDoc: async (r: { path: string }) => snap(r.path),
     setDoc: async (r: { path: string }, d: Record<string, unknown>) => set(r, d),
     updateDoc: async (r: { path: string }, p: Record<string, unknown>) => update(r, p),
@@ -41,7 +43,7 @@ vi.mock("../src/online/fb", () => ({
   db: {}, serverNow: () => Date.now(), PICK_MS: 15000, ANNOUNCE_MS: 5500, FLASH_MS: 2600, NEXT_MS: 4000,
 }));
 
-import { hostTick, startGame } from "../src/online/host";
+import { hostTick, startGame, backToLobby } from "../src/online/host";
 import { pointsPerRound, rolesFor, type RoleId } from "@rrm/engine";
 import type { Room } from "../src/online/fb";
 
@@ -52,6 +54,7 @@ function makeRoom(n: number, rounds: number): Room {
   const players = Array.from({ length: n }, (_, i) => ({ uid: `u${i}`, name: `P${i}`, photo: "", color: "#000" }));
   return {
     code: "ABCDEF", hostUid: "u0", status: "lobby", players, playerUids: players.map((p) => p.uid),
+    createdAt: ts(Date.now()), lobbyOpenedAt: ts(Date.now()),
     settings: { rounds, guessSeconds: 20 }, round: 0, phase: "lobby", picks: {}, deadline: 0, revealed: {},
     finder: null, target: null, guessNo: 0, guessReq: null, events: [], totals: {}, history: [],
   };
@@ -126,6 +129,38 @@ describe("online host", () => {
     expect(timeouts).toBeGreaterThan(0);
     expect(room.history.length).toBe(3);
     expect(Object.values(room.totals).reduce((a, b) => a + b, 0)).toBe(pointsPerRound(6) * 3);
+  });
+  it("blocks an expired lobby, including stale start requests", async () => {
+    store.clear(); vi.setSystemTime(1_000_000);
+    store.set("rooms/ABCDEF", clone(makeRoom(4, 5)) as unknown as Record<string, unknown>);
+    const stale = getRoom(); vi.setSystemTime(1_300_000);
+    expect(await startGame(stale)).toBe("expired");
+    expect(getRoom().status).toBe("lobby");
+    expect(store.has("rooms/ABCDEF/private/deal")).toBe(false);
+  });
+  it("starts just before the limit and ignores lobby expiration during play", async () => {
+    store.clear(); vi.setSystemTime(1_000_000);
+    store.set("rooms/ABCDEF", clone(makeRoom(4, 5)) as unknown as Record<string, unknown>);
+    vi.setSystemTime(1_299_999);
+    expect(await startGame(getRoom())).toBe("started");
+    expect(getRoom().phase).toBe("pick");
+    vi.setSystemTime(1_320_000);
+    await hostTick(getRoom());
+    expect(getRoom().phase).toBe("announce");
+    expect(getRoom().status).toBe("playing");
+    expect(await startGame(getRoom())).toBe("changed");
+  });
+  it("opens a fresh five-minute lobby for a rematch", async () => {
+    store.clear(); vi.setSystemTime(1_000_000);
+    const room = makeRoom(4, 5); room.status = "finished"; room.phase = "done";
+    store.set("rooms/ABCDEF", clone(room) as unknown as Record<string, unknown>);
+    vi.setSystemTime(2_000_000);
+    await backToLobby("ABCDEF");
+    expect(getRoom().status).toBe("lobby");
+    expect(getRoom().lobbyOpenedAt?.toMillis()).toBe(2_000_000);
+    expect(getRoom().createdAt?.toMillis()).toBe(1_000_000);
+    vi.setSystemTime(2_299_999);
+    expect(await startGame(getRoom())).toBe("started");
   });
   it("a guess from someone who is not the finder is ignored", async () => {
     store.clear(); vi.setSystemTime(5_000_000);

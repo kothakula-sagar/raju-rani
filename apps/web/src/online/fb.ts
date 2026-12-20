@@ -93,6 +93,7 @@ export interface Room {
   winners?: string[];
   startedAt?: number;
   createdAt?: { toMillis: () => number };
+  lobbyOpenedAt?: { toMillis: () => number };
   seen?: Record<string, { toMillis: () => number } | null>;
 }
 

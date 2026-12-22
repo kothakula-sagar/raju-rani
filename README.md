@@ -20,6 +20,14 @@ A mobile-first Indian role-guessing chit game for four to seven players, with En
 
 Role points: Raju 1000 · Rani 900 · Mantri 800 · Senapathi 700 · Vidushakudu 600 · Police 500 · Donga 0.
 
+## Version 0.5.1 — custom outcome audio
+
+Owner-supplied MP3 files are stored in `apps/web/src/assets/audio/` and bundled with the game for online and offline matches:
+- `faahh.mp3` — wrong guess.
+- `kumari21f.mp3` — correct guess.
+- `akash-v.mp3` — final winner celebration on the results screen.
+The other sound effects remain synthesized. The clips respect the in-game sound and volume settings, are precached for offline use, and fall back to the original tones if unavailable.
+
 ## Version 0.4 — room communication
 
 - Room chat with live updates, last 80 messages, unread counter, sender names and timestamps.

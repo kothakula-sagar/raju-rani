@@ -83,7 +83,7 @@ export function ProfileSetup({ onDone, onBack }: { onDone: () => void; onBack?: 
           {AVATAR_COLORS.map((c, i) => <button key={c} style={{ background: c }} aria-pressed={i === color} aria-label={`${i + 1}`} onClick={() => { sfx.tap(); setColor(i); }} />)}
         </div>
       </div>
-      <button className="btn" disabled={!clean} onClick={() => { sfx.success(); store.setProfile({ name: clean, color }); onDone(); }}>{d.enterKingdom}</button>
+      <button className="btn" disabled={!clean} onClick={() => { sfx.confirm(); store.setProfile({ name: clean, color }); onDone(); }}>{d.enterKingdom}</button>
     </div>
   );
 }

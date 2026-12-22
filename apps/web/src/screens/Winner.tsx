@@ -19,6 +19,7 @@ export function Winner({ summary, onAgain, onHome, onRecord, againLabel }: {
   const { d, f } = useT();
   const [toast, setToast] = useState("");
   const recorded = useRef(false);
+  const played = useRef(false);
   const { players, meId, totals, history } = summary;
   const ids = players.map((p) => p.id);
   const { by, label } = useNames(players, meId);
@@ -31,7 +32,7 @@ export function Winner({ summary, onAgain, onHome, onRecord, againLabel }: {
   history.forEach((h) => { kings[h.king] = (kings[h.king] ?? 0) + 1; });
 
   useEffect(() => {
-    sfx.victory();
+    if (!played.current) { played.current = true; sfx.victory(); }
     if (!recorded.current && onRecord && meId) { recorded.current = true; onRecord(totals[meId] ?? 0, iWon); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

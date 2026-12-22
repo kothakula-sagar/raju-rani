@@ -1,5 +1,9 @@
-// Original sound effects, synthesised with the Web Audio API (no audio files, nothing to license).
-import { store } from "./store";
+/// <reference types="vite/client" />
+// Owner-supplied outcome clips, with original Web Audio effects as a fallback.
+import wrongClip from "./assets/audio/faahh.mp3?url";
+import correctClip from "./assets/audio/kumari21f.mp3?url";
+import winnerClip from "./assets/audio/akash-v.mp3?url";
+import { store, useStore } from "./store";
 import { useEffect, useRef } from "react";
 
 let ctx: AudioContext | null = null;
@@ -11,6 +15,68 @@ function ac(): AudioContext | null {
     return ctx;
   } catch { return null; }
 }
+
+const clips = { fail: wrongClip, success: correctClip, victory: winnerClip };
+type Clip = keyof typeof clips;
+const buffers = new Map<Clip, AudioBuffer>();
+const pending = new Map<Clip, Promise<void>>();
+let activeClip: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+
+function stopClip() {
+  if (!activeClip) return;
+  const { source, gain } = activeClip;
+  activeClip = null;
+  try { source.stop(); } catch { /* already ended */ }
+  source.disconnect(); gain.disconnect();
+}
+
+// Preload and decode on the first real interaction. The same Web Audio context
+// handles both the clips and the existing synth sounds, including mobile audio unlock.
+export function prepareOutcomeSounds(): Promise<void> {
+  if (!store.get().settings.sound) return Promise.resolve();
+  const c = ac(); if (!c) return Promise.resolve();
+  const tasks = (Object.keys(clips) as Clip[]).map(key => {
+    if (buffers.has(key)) return Promise.resolve();
+    const existing = pending.get(key); if (existing) return existing;
+    const task = fetch(clips[key]).then(r => {
+      if (!r.ok) throw new Error("Audio asset unavailable");
+      return r.arrayBuffer();
+    }).then(bytes => c.decodeAudioData(bytes)).then(buffer => { buffers.set(key, buffer); })
+      .catch(() => { /* original tone fallback */ }).finally(() => { pending.delete(key); });
+    pending.set(key, task);
+    return task;
+  });
+  return Promise.all(tasks).then(() => {});
+}
+
+function outcome(key: Clip, fallback: () => void) {
+  const s = store.get().settings;
+  stopClip();
+  if (!s.sound || s.volume <= 0) return;
+  const c = ac(), buffer = buffers.get(key);
+  if (!c || !buffer || c.state !== "running") {
+    void prepareOutcomeSounds();
+    fallback();
+    return;
+  }
+  try {
+    const source = c.createBufferSource(), gain = c.createGain();
+    source.buffer = buffer;
+    gain.gain.value = s.volume;
+    source.connect(gain).connect(c.destination);
+    activeClip = { source, gain };
+    source.onended = () => {
+      if (activeClip?.source === source) activeClip = null;
+      source.disconnect(); gain.disconnect();
+    };
+    source.start();
+    lastSound = performance.now();
+  } catch { stopClip(); fallback(); }
+}
+
+const successTone = () => { [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.075, 0.28, "triangle", 0.17)); };
+const failTone = () => { [330, 247, 165].forEach((f, i) => tone(f, i * 0.10, 0.22, "triangle", 0.17)); };
+const victoryTone = () => { [523, 523, 523, 698, 880, 784, 1046].forEach((f, i) => tone(f, i * 0.16, 0.4, "triangle", 0.13)); };
 
 function tone(freq: number, start: number, dur: number, type: OscillatorType = "sine", gain = 0.2) {
   const s = store.get().settings;
@@ -51,9 +117,10 @@ export const sfx = {
   tick: () => tone(990, 0, 0.08, "triangle", 0.13),
   countdown: (n: number) => { tone(n === 1 ? 1320 : 880, 0, n === 1 ? .22 : .1, "triangle", .18); if (n === 1) tone(1760, .12, .16, "sine", .12); },
   announce: () => { [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.14, 0.35, "sawtooth", 0.06)); tone(1046, 0.6, 0.6, "triangle", 0.1); },
-  success: () => { [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.075, 0.28, "triangle", 0.17)); },
-  fail: () => { [330, 247, 165].forEach((f, i) => tone(f, i * 0.10, 0.22, "triangle", 0.17)); },
-  victory: () => { [523, 523, 523, 698, 880, 784, 1046].forEach((f, i) => tone(f, i * 0.16, 0.4, "triangle", 0.13)); },
+  confirm: successTone, // ordinary non-game confirmation
+  success: () => outcome("success", successTone),
+  fail: () => outcome("fail", failTone),
+  victory: () => outcome("victory", victoryTone),
 };
 
 export function buzz(ms = 15) {
@@ -63,8 +130,13 @@ export function buzz(ms = 15) {
 
 /** Unlock playback from a real interaction and provide feedback for controls without a custom effect. */
 export function useInteractionSounds() {
+  const { settings } = useStore();
   useEffect(() => {
-    const unlock = () => { if (store.get().settings.sound) ac(); };
+    if (!settings.sound || settings.volume <= 0) stopClip();
+    else if (activeClip) activeClip.gain.gain.value = settings.volume;
+  }, [settings.sound, settings.volume]);
+  useEffect(() => {
+    const unlock = () => { if (store.get().settings.sound) void prepareOutcomeSounds(); };
     const click = (e: MouseEvent) => {
       const target = e.target instanceof Element ? e.target.closest("button, a[href], [role=button]") : null;
       if (!target || target.matches(":disabled,[aria-disabled=true]")) return;
@@ -77,6 +149,7 @@ export function useInteractionSounds() {
       document.removeEventListener("pointerdown", unlock, true);
       document.removeEventListener("keydown", unlock, true);
       document.removeEventListener("click", click);
+      stopClip();
     };
   }, []);
 }

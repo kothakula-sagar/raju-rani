@@ -69,7 +69,7 @@ export interface RoundRec {
   guesses: { correct: boolean }[];
 }
 
-export type Phase = "lobby" | "pick" | "announce" | "chain" | "flash" | "roundEnd" | "done";
+export type Phase = "lobby" | "pick" | "announce" | "chain" | "flash" | "donga" | "roundEnd" | "done";
 
 export interface Room {
   code: string;

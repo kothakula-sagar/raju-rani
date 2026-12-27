@@ -7,6 +7,7 @@ import {
 } from "@rrm/engine";
 import { describeGuess } from "../game/describe";
 import { lobbyExpired } from "./lobbyExpiry";
+import { DONGA_ANNOUNCE_MS } from "../game/roundAnnouncement";
 import { db, serverNow, type Room, type PrivateDeal, type RoundRec, PICK_MS, ANNOUNCE_MS, FLASH_MS, NEXT_MS } from "./fb";
 
 const roomRef = (code: string) => doc(db, "rooms", code);
@@ -123,7 +124,20 @@ export async function hostTick(room: Room): Promise<void> {
         round: r.round, king: holderOf(s.hands, "raju"), final: s.hands, points, totalsBefore: r.totals, totalsAfter,
         guesses: s.guesses.map((x) => ({ correct: x.correct })),
       };
-      tx.update(roomRef(code), { phase: "roundEnd", totals: totalsAfter, history: [...(r.history || []), rec], revealed: s.hands, deadline: now + NEXT_MS });
+      tx.update(roomRef(code), { phase: "donga", totals: totalsAfter, history: [...(r.history || []), rec], revealed: s.hands, deadline: now + DONGA_ANNOUNCE_MS });
+    });
+    return;
+  }
+
+  if (room.phase === "donga") {
+    if (now < room.deadline) return;
+    // Advance exactly once, even if the host reconnects or a stale tick runs.
+    await runTransaction(db, async tx => {
+      const snap = await tx.get(roomRef(code));
+      if (!snap.exists()) return;
+      const r = snap.data() as Room;
+      if (r.status !== "playing" || r.phase !== "donga" || r.round !== room.round || r.hostUid !== room.hostUid || serverNow() < r.deadline) return;
+      tx.update(roomRef(code), { phase: "roundEnd", deadline: serverNow() + NEXT_MS });
     });
     return;
   }

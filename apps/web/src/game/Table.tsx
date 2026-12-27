@@ -116,6 +116,21 @@ export function Announcement({ rajuName, isMe }: { rajuName: string; isMe: boole
   );
 }
 
+/** Public end-of-round announcement; sound is triggered by the shared game phase. */
+export function DongaAnnouncement({ dongaName, isMe }: { dongaName: string; isMe: boolean }) {
+  const { d, f } = useT();
+  return (
+    <div className="spotlight" style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "center" }} role="status">
+      <div className="banner">{d.dongaAnnouncement}</div>
+      <motion.div initial={{ scale: .6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: .5 }} className="announcement-content">
+        <div className="announcement-card"><BigCard role="donga" /></div>
+        <h2 className="logo md" style={{ fontSize: 22, marginTop: 10 }}>{isMe ? d.youAreDonga : f(d.isDonga, { name: dongaName })}</h2>
+        <p className="on-bg-muted" style={{ margin: "8px 0 0" }}>{d.dongaRevealed}</p>
+      </motion.div>
+    </div>
+  );
+}
+
 export function ChainHeader({ finderLabel, finderIsMe, target, total, left }: { finderLabel: string; finderIsMe: boolean; target: RoleId; total: number; left: number }) {
   const { d, f } = useT();
   const role = d.roles[target].name;

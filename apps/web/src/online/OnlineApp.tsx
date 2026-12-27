@@ -7,7 +7,7 @@ import { pickCard, rolesFor, pointsPerRound, type RoleId } from "@rrm/engine";
 import { db, signInGoogle, signOut, useUser, isEmulator, type Room, type RoomPlayer, HEARTBEAT_MS, ONLINE_WINDOW_MS, serverNow, setServerOffset } from "./fb";
 import { hostTick, startGame, advance, backToLobby, claimHost } from "./host";
 import { TopBar, Seg, useT, TimerRing } from "../ui";
-import { Seats, PickGrid, MyCard, Announcement, ChainHeader, GuessPanel, EventFlash, RoundEnd, PAvatar, type TPlayer } from "../game/Table";
+import { Seats, PickGrid, MyCard, Announcement, DongaAnnouncement, ChainHeader, GuessPanel, EventFlash, RoundEnd, PAvatar, type TPlayer } from "../game/Table";
 import { CharacterArt } from "../characters";
 import { RoomComms } from "./RoomComms";
 import { LobbyCountdown, LobbyExpiredScreen } from "./LobbyExpiry";
@@ -271,6 +271,7 @@ function RoomScreen({ code, uid, onLeave, onCreate, creating, createError }: { c
     lastPhase.current = key;
     if (room.phase === "pick") { sfx.shuffle(); setSel(null); }
     if (room.phase === "announce") sfx.flip();
+    if (room.phase === "donga" && room.deadline > serverNow()) sfx.donga(); // public announcement for every device
     if (room.phase === "chain") { setSel(null); if (room.finder === uid) buzz(40); }
     if (room.phase === "flash") {
       const sound = guessSoundForPlayer(room.events[0], uid);
@@ -468,6 +469,9 @@ function RoomScreen({ code, uid, onLeave, onCreate, creating, createError }: { c
         <Seats players={players} meId={uid} revealed={room.revealed} myRole={myRole} totals={room.totals} hostId={room.hostUid} showOnline />
       </>
     );
+  } else if (room.phase === "donga") {
+    const donga = Object.keys(room.revealed).find(id => room.revealed[id] === "donga");
+    if (donga) body = <DongaAnnouncement dongaName={by[donga]?.name ?? ""} isMe={donga === uid}/>;
   } else if (room.phase === "roundEnd") {
     const rec = room.history[room.history.length - 1];
     if (rec) body = (

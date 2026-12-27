@@ -6,10 +6,11 @@ import {
   type Deal, type MatchState, type Difficulty, type RoundState, type Assignment,
 } from "@rrm/engine";
 import { TopBar, PlayingCard, Avatar, TimerRing, useT } from "../ui";
-import { Seats, PickGrid, MyCard, Announcement, ChainHeader, GuessPanel, EventFlash, RoundEnd, useNames, type ChainEvent, type TPlayer } from "../game/Table";
+import { Seats, PickGrid, MyCard, Announcement, DongaAnnouncement, ChainHeader, GuessPanel, EventFlash, RoundEnd, useNames, type ChainEvent, type TPlayer } from "../game/Table";
 import { sfx, buzz, useCountdownSound } from "../sound";
 import { describeGuess } from "../game/describe";
 import { guessSoundForPlayer } from "../game/outcomeFeedback";
+import { DONGA_ANNOUNCE_MS } from "../game/roundAnnouncement";
 import { useStore } from "../store";
 
 export interface GamePlayer extends TPlayer { bot: boolean; }
@@ -21,7 +22,7 @@ export interface GameConfig {
   difficulty: Difficulty;
 }
 
-type Phase = "intro" | "shuffle" | "pick" | "handoff" | "localPick" | "localCard" | "allPicked" | "reveal" | "announce" | "chain" | "flash" | "roundEnd";
+type Phase = "intro" | "shuffle" | "pick" | "handoff" | "localPick" | "localCard" | "allPicked" | "reveal" | "announce" | "chain" | "flash" | "donga" | "roundEnd";
 
 const PICK_SECONDS = 15;
 const NEXT_SECONDS = 4;
@@ -138,15 +139,20 @@ export function Game({ config, onExit, onFinish }: { config: GameConfig; onExit:
         later(() => {
           guessingRef.current = false;
           const cur = refs.current.rs!;
-          if (cur.done) {
-            const m = applyRound(refs.current.match, currentRound(refs.current.match), refs.current.initial!, refs.current.accused);
-            setMatch(m);
-            startDeadline(NEXT_SECONDS * 1000);
-            setPhase("roundEnd");
-          } else startGuessTimer();
+          if (cur.done) setPhase("donga");
+          else startGuessTimer();
         }, fast ? 1200 : FLASH_MS + (evs.length > 1 ? 1200 : 0));
         break;
       }
+      case "donga":
+        sfx.donga();
+        later(() => {
+          const m = applyRound(refs.current.match, currentRound(refs.current.match), refs.current.initial!, refs.current.accused);
+          setMatch(m);
+          startDeadline(NEXT_SECONDS * 1000);
+          setPhase("roundEnd");
+        }, DONGA_ANNOUNCE_MS);
+        break;
       case "chain": {
         const s = refs.current.rs;
         if (s && !s.done && byId[finderOf(s)].bot) {
@@ -345,6 +351,9 @@ export function Game({ config, onExit, onFinish }: { config: GameConfig; onExit:
         <Seats players={P} meId={meId} revealed={revealed} myRole={myRole} totals={match.totals} />
       </>
     );
+  } else if (phase === "donga" && rs) {
+    const donga = holderOf(rs.hands, "donga");
+    body = <DongaAnnouncement dongaName={byId[donga].name} isMe={donga === meId}/>;
   } else if (phase === "roundEnd") {
     const rec = match.history[match.history.length - 1];
     body = (

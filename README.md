@@ -20,6 +20,10 @@ A mobile-first Indian role-guessing chit game for four to seven players, with En
 
 Role points: Raju 1000 · Rani 900 · Mantri 800 · Senapathi 700 · Vidushakudu 600 · Police 500 · Donga 0.
 
+## Version 0.5.3 — shared Donga announcement
+
+After every completed round, the final Donga is announced with their role card and player name for 2.2 seconds before the four-second scoreboard countdown. The owner-supplied `gogogogo.mp3` plays to all players with sound enabled. Correct/wrong and victory clips retain their personal targeting. Online rooms synchronize the reveal through a server-timed phase; refresh all clients before a match.
+
 ## Version 0.5.2 — personal outcome audio
 
 Correct and wrong guess clips play only for the player who made the guess (the original finder ID, including after a role swap). Other players still see the same reveal animation. The victory clip plays only on winning players' devices, including tied winners. Computer/practice modes play outcome audio for the human player, and shared-device pass-and-play keeps audible feedback for every turn.

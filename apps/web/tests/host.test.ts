@@ -43,7 +43,7 @@ vi.mock("../src/online/fb", () => ({
   db: {}, serverNow: () => Date.now(), PICK_MS: 15000, ANNOUNCE_MS: 5500, FLASH_MS: 2600, NEXT_MS: 4000,
 }));
 
-import { hostTick, startGame, backToLobby } from "../src/online/host";
+import { hostTick, startGame, backToLobby, advance } from "../src/online/host";
 import { pointsPerRound, rolesFor, type RoleId } from "@rrm/engine";
 import type { Room } from "../src/online/fb";
 
@@ -67,6 +67,7 @@ async function playGame(n: number, rounds: number, opts: { lazyPicker?: boolean;
   store.set("rooms/ABCDEF", clone(makeRoom(n, rounds)) as unknown as Record<string, unknown>);
   await startGame(getRoom());
   let guard = 0, guessCount = 0, timeouts = 0;
+  const announced: number[] = [];
   while (getRoom().status !== "finished") {
     if (++guard > 20000) throw new Error("stuck in " + getRoom().phase);
     const r = getRoom();
@@ -87,6 +88,20 @@ async function playGame(n: number, rounds: number, opts: { lazyPicker?: boolean;
         const hidden = r.playerUids.filter((u) => r.revealed[u] === undefined); // public info only
         store.get("rooms/ABCDEF")!.guessReq = { by: r.finder, accused: hidden[rnd(hidden.length)], guessNo: r.guessNo };
       }
+    } else if (r.phase === "donga") {
+      announced.push(r.round);
+      const rec = r.history[r.history.length - 1];
+      expect(rec.round).toBe(r.round);
+      expect(Object.values(r.revealed).filter(role => role === "donga")).toHaveLength(1);
+      expect(r.revealed).toEqual(rec.final);
+      expect(r.deadline - clock).toBe(2200);
+      await advance(r); // cannot skip the Donga announcement
+      await hostTick(r);
+      expect(getRoom().phase).toBe("donga");
+      clock = r.deadline - 1; vi.setSystemTime(clock);
+      await hostTick(getRoom());
+      expect(getRoom().phase).toBe("donga");
+      clock++; vi.setSystemTime(clock);
     } else if (["announce", "flash", "roundEnd"].includes(r.phase)) {
       clock += 6000; vi.setSystemTime(clock);
     }
@@ -94,11 +109,13 @@ async function playGame(n: number, rounds: number, opts: { lazyPicker?: boolean;
     await hostTick(getRoom()); // running twice must be harmless
     const after = getRoom();
     if (after.phase === "roundEnd") {
+      if (r.phase === "donga") expect(after.deadline - clock).toBe(4000);
       // each player's private hand doc must match the final cards
       const rec = after.history[after.history.length - 1];
       for (const u of after.playerUids) expect((store.get(`rooms/ABCDEF/hands/${u}`) as { role: RoleId }).role).toBe(rec.final[u]);
     }
   }
+  expect(announced).toEqual(Array.from({ length: rounds }, (_, i) => i + 1));
   return { room: getRoom(), timeouts };
 }
 

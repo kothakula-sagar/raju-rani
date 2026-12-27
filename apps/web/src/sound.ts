@@ -3,6 +3,7 @@
 import wrongClip from "./assets/audio/faahh.mp3?url";
 import correctClip from "./assets/audio/kumari21f.mp3?url";
 import winnerClip from "./assets/audio/akash-v.mp3?url";
+import dongaClip from "./assets/audio/gogogogo.mp3?url";
 import { store, useStore } from "./store";
 import { useEffect, useRef } from "react";
 
@@ -16,7 +17,7 @@ function ac(): AudioContext | null {
   } catch { return null; }
 }
 
-const clips = { fail: wrongClip, success: correctClip, victory: winnerClip };
+const clips = { fail: wrongClip, success: correctClip, victory: winnerClip, donga: dongaClip };
 type Clip = keyof typeof clips;
 const buffers = new Map<Clip, AudioBuffer>();
 const pending = new Map<Clip, Promise<void>>();
@@ -121,6 +122,7 @@ export const sfx = {
   success: () => outcome("success", successTone),
   fail: () => outcome("fail", failTone),
   victory: () => outcome("victory", victoryTone),
+  donga: () => outcome("donga", () => { tone(392, 0, .25, "triangle", .14); tone(294, .28, .35, "triangle", .14); }),
 };
 
 export function buzz(ms = 15) {

@@ -14,7 +14,7 @@ with sync_playwright() as p:
     page.goto(os.getenv("AUDIO_TEST_URL","http://127.0.0.1:8813/raju-rani/royal/tests/audio-preview.html"))
     page.get_by_role("button",name="Prepare",exact=True).click()
     page.get_by_text("Prepared",exact=True).wait_for()
-    for event, duration in [("Wrong",2.53),("Correct",2.38),("Win",1.10)]:
+    for event, duration in [("Wrong",2.53),("Correct",2.38),("Win",1.10),("Donga",1.70)]:
         page.evaluate("window.audioStarts=[]")
         page.get_by_role("button",name=event,exact=True).click()
         page.wait_for_function("window.audioStarts.length>0")

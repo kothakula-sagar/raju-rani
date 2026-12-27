@@ -4,6 +4,7 @@ import { standingsOf, winnersOf } from "@rrm/engine";
 import { Confetti, useT } from "../ui";
 import { PAvatar, useNames, type TPlayer } from "../game/Table";
 import { sfx } from "../sound";
+import { victorySoundForPlayer } from "../game/outcomeFeedback";
 
 export interface MatchSummary {
   players: TPlayer[];
@@ -32,7 +33,7 @@ export function Winner({ summary, onAgain, onHome, onRecord, againLabel }: {
   history.forEach((h) => { kings[h.king] = (kings[h.king] ?? 0) + 1; });
 
   useEffect(() => {
-    if (!played.current) { played.current = true; sfx.victory(); }
+    if (!played.current) { played.current = true; if (victorySoundForPlayer(win, meId)) sfx.victory(); }
     if (!recorded.current && onRecord && meId) { recorded.current = true; onRecord(totals[meId] ?? 0, iWon); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

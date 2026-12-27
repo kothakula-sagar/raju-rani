@@ -15,6 +15,7 @@ import { lobbyExpired, lobbySeconds } from "./lobbyExpiry";
 import { Winner } from "../screens/Winner";
 import { AVATAR_COLORS, useStore } from "../store";
 import { sfx, buzz, useCountdownSound } from "../sound";
+import { guessSoundForPlayer } from "../game/outcomeFeedback";
 
 const LAST_ROOM = "rrm.lastRoom";
 const roomRef = (c: string) => doc(db, "rooms", c);
@@ -271,7 +272,11 @@ function RoomScreen({ code, uid, onLeave, onCreate, creating, createError }: { c
     if (room.phase === "pick") { sfx.shuffle(); setSel(null); }
     if (room.phase === "announce") sfx.flip();
     if (room.phase === "chain") { setSel(null); if (room.finder === uid) buzz(40); }
-    if (room.phase === "flash") { if (room.events[0]?.kind === "found") sfx.success(); else { sfx.fail(); sfx.swipe(.25); } }
+    if (room.phase === "flash") {
+      const sound = guessSoundForPlayer(room.events[0], uid);
+      if (sound === "success") sfx.success();
+      else if (sound === "fail") { sfx.fail(); sfx.swipe(.25); }
+    }
   }, [room, uid]);
   const announcementKey = useRef("");
   useEffect(() => {

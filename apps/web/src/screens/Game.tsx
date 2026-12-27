@@ -9,6 +9,7 @@ import { TopBar, PlayingCard, Avatar, TimerRing, useT } from "../ui";
 import { Seats, PickGrid, MyCard, Announcement, ChainHeader, GuessPanel, EventFlash, RoundEnd, useNames, type ChainEvent, type TPlayer } from "../game/Table";
 import { sfx, buzz, useCountdownSound } from "../sound";
 import { describeGuess } from "../game/describe";
+import { guessSoundForPlayer } from "../game/outcomeFeedback";
 import { useStore } from "../store";
 
 export interface GamePlayer extends TPlayer { bot: boolean; }
@@ -94,7 +95,9 @@ export function Game({ config, onExit, onFinish }: { config: GameConfig; onExit:
     const newList = [...list, acc];
     refs.current = { ...refs.current, rs: next, accused: newList, events: evs };
     setRs(next); setAccused(newList); setEvents(evs); setSel(acc);
-    if (evs[0].kind === "found") sfx.success(); else { sfx.fail(); sfx.swipe(.25); }
+    const sound = guessSoundForPlayer(evs[0], meId);
+    if (sound === "success") sfx.success();
+    else if (sound === "fail") { sfx.fail(); sfx.swipe(.25); }
     buzz(evs[0].kind === "found" ? 25 : 60);
     setPhase("flash");
   }
